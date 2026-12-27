@@ -51,7 +51,7 @@ Measured with these settings: 30 minutes of Prime95 Small FFTs on 12 threads wit
 | Speed | 6200 MT/s (from 6000) |
 | Memory controller | UCLK = MCLK, 1:1 (3100 MHz) |
 | Infinity Fabric (FCLK) | 2067 MHz |
-| Timings | tuned by hand |
+| Timings | the board's tightest preset |
 | Voltage | 1.43 V |
 
 The CPU settings, RAM speed and timings are as the owner gave them on 2026-12-27. The RAM controller ratio, FCLK and voltage come from notes taken in October 2026 and were not re-read from the BIOS. The GPU values and drive models were read from the machine on 2026-12-27.
