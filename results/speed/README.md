@@ -11,6 +11,7 @@ engine's own generation rate (Ollama `eval_duration`, Strata `timings.predicted_
 | Ollama 0.40.22 | the GSQ-RCO IQ3_XXS file below, imported with `ollama create` | 38.1 | 35.0 to 41.4 | [ollama-iq3.txt](ollama-iq3.txt) |
 | Strata 0.2.44, `--mtp off` | Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS + BF16 n-gram table | 80.9 | 78.8 to 84.2 | [strata-mtp-off.txt](strata-mtp-off.txt) |
 | Strata 0.2.44, default (MTP on) | same | 95.5 | 89.3 to 108.8 | [strata-mtp-on.txt](strata-mtp-on.txt) |
+| Strata 0.2.44, `--drafting dflash2` | same, plus the DFlash 2 drafter Strata downloads (337 MiB of VRAM, Q4_0) | 70.5 | 67.3 to 82.0 | [strata-dflash2.txt](strata-dflash2.txt) |
 
 ## What it shows
 
@@ -20,6 +21,10 @@ engine's own generation rate (Ollama `eval_duration`, Strata `timings.predicted_
 - With the same file, Strata is about 2.1x faster than Ollama (38 to 81) before speculative decoding.
 - MTP (the model's own draft head) adds the rest here: 81 to 96. In the coding agent runs the median
   was 112, because code is more predictable and more drafted tokens are accepted.
+
+- DFlash 2 was slower than MTP on this card: 70.5 against 95.5. It accepted about 57% of its drafts
+  (windows of up to 8 tokens), and its 337 MiB of VRAM come out of the expert cache. The engine log
+  reported about 1 GB free after the cache was written. On a card with more VRAM the trade may differ.
 
 ## Limits
 
