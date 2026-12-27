@@ -70,7 +70,7 @@ Limits, the same for every model: 40,000 output tokens per answer, 65,536 tokens
 
 ## Safety
 
-Every command the model runs goes through bubblewrap: no network, no access to your home folder, and only the task folder is writable. With systemd, each command is also capped at 6 GB of RAM and 512 processes. Without systemd (Void, Alpine, Gentoo with OpenRC), the sandbox still runs, but without those caps.
+Every command the model runs goes through bubblewrap: no network, no access to your home folder, and only the task folder is writable. With systemd, each command is also capped at 6 GB of RAM and 512 processes. Without systemd (Void, Alpine, Gentoo with OpenRC), the sandbox still runs, but without those caps. Disk space is not capped: a command can still fill the task folder. The graders run on a copy that leaves out links and special files, and the file tools refuse anything that is not a regular file under 4 MB.
 
 ## Add your results
 
