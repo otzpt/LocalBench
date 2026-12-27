@@ -49,4 +49,4 @@ Per task (checks, minutes):
 - `xhigh` was slower and worse than `high`. Its 1/18 on `h3-scores` in round 2 is an empty final answer: the model wrote its tool call inside its thinking.
 - Both quants lost checks on the same things: long-name truncation in `2-c-top`, and small slips or leftover warnings in `h3-scores`.
 - The Q4 times in rounds 2 and 3 are inflated. Ollama's process grew from 17 to 23 GB during the long session, filled RAM and swap, and slowed generation (round 3's `h3-scores` took 48 minutes against 15 to 18 before). The last two tasks of round 3 and round 2's `6-py-tests` ran after a fresh load. Round 1, 42 minutes, is the clean Q4 time.
-- The Q4 run was paused once between tasks for other tests; no task was timed across the pause.
+- The Q4 run was paused twice: once for the speed tests, once to reload Ollama with free RAM. Both times the task that had just started was thrown away and run again from the start, so no task was timed across a pause.
