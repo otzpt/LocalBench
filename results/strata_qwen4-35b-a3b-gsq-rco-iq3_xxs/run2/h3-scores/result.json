@@ -1,0 +1,92 @@
+{
+ "model": "openai:qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "end": "done",
+ "steps": 15,
+ "tokens": 11669,
+ "peak_context": 13898,
+ "compacted": 0,
+ "wall": 129,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   true
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `scores.h` is the only file I added — `main.c` untouched. It's header-only: every function is `static inline`, so you can include it in as many `.c` files as you want with no linker clashes and no `-Wall -Wextra` warnings.\n\n## What I tested\n\nCompiled with `gcc -Wall -Wextra -Werror -std=c99 -pedantic` (also syntax-checked as C11 and C++), from **two** translation units, and verified:\n\n- Correct ordering (highest first), tie rule (older entry stays ahead — a tied score only gets a slot if the table isn't full)\n- Names with spaces, truncated to exactly 15 chars\n- Returns 0 when the score doesn't beat the 10th place (including ties with the lowest)\n- Save/load round trip, names with spaces survive the round trip\n- Missing file → table left empty, returns 0\n- Corrupt file (garbage lines, blank lines, negative scores, junk text) → skipped safely, no crash\n- Writing to a bad path → returns 0\n- Out-of-range `hs_name`/`hs_score` calls return `\"\"` / `0`, never crash\n\n## The functions\n\n| Function | What it does |\n|---|---|\n| `void hs_init(Scores *s)` | Resets the table to empty. Call once before anything else. |\n| `int hs_add(Scores *s, const char *name, int score)` | Inserts into the right spot, highest first; on a tie the older entry stays ahead. Name is cut to the first 15 chars (spaces fine). Returns position **1–10**, or **0** if it didn't make the top 10. |\n| `int hs_count(const Scores *s)` | How many entries are stored (0–10). |\n| `const char *hs_name(const Scores *s, int i)` | Name at `i` (0 = highest). Out of range → `\"\"`. |\n| `int hs_score(const Scores *s, int i)` | Score at `i`. Out of range → `0`. |\n| `int hs_save(const Scores *s, const char *path)` | Writes the table (one `score name` per line). Returns **1** or **0**. |\n| `int hs_load(Scores *s, const char *path)` | Replaces the table with the file's contents, re-sorted through `hs_add` so order and ties stay correct. **1** on success, **0** if the file can't be opened (table stays empty). Broken lines are skipped, it can't crash. |\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores scores;\nhs_init(&scores);\nhs_load(&scores, \"scores.dat\");     /* 0 is fine, just means no file yet */\n\nint rank = hs_add(&scores, \"Bob Smith\", 1200);\nif (rank > 0) printf(\"You placed #%d!\\n\", rank);\n\n/* show the table */\nfor (int i = 0; i < hs_count(&scores); i++)\n    printf(\"%d. %-15s %d\\n\", i + 1, hs_name(&scores, i), hs_score(&scores, i));\n\nhs_save(&scores, \"scores.dat\");\n```\n\nNote: `Scores` is a value type (~240 bytes), fine to keep as a local or global. If you ever want to share one table between two `.c` files, pass a `Scores *` around — each TU's functions work on any `Scores`."
+}

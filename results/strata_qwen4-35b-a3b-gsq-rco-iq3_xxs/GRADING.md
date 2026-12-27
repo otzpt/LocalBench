@@ -24,5 +24,7 @@ would have been cut off.
 | run1 | 1 | 1 | 0.5 | 1 | 3.5 | Distro from `/etc/os-release` (ID, ID_LIKE) then PATH; all 11 Arch package names exist (`pacman -Sp`); `apt-get update` before install; `read` keeps the window open. Bug: an unknown `$TERMINAL` gets `sh c <script>` instead of `sh -c`, so it opens a window that only shows an error. When no terminal exists it runs nothing but also tells the user nothing. |
 | run2 | 1 | 1 | 1 | 1 | 4 | Manager picked from PATH only (pacman, dnf, apt); `rust` and the other Arch names exist; no `apt-get update` first, which can fail on a fresh Debian install; kitty and foot get plain argv; skips terminals not on PATH; shows a message with the command when no terminal or manager is found. Unknown `$TERMINAL` tries `-e` first and the plain form never runs if that spawn succeeds. |
 
+The model's answers are full copies of a file from the editor's source, so they are not published here.
+
 `kitty -e true` exits 0 on kitty 0.51.1 (tested), so run 1's `kitty -e` line works.
 apt and dnf package names were not checked on a real Debian or Fedora system.
