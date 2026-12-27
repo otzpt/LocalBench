@@ -60,6 +60,16 @@ The 3-bit model also ran the three `h` tasks (a C string list, an INI parser and
 
 The 3-bit model on Strata is about 2.7x faster per token and finishes in less than half the time, for a few lost checks. Both fit an 8 GB card with the rest of the model in system RAM. Per-task scores: `python3 localbench.py report`.
 
+### Inside the Codebreu editor
+
+The same agent tasks with the system prompt and tools of [Codebreu](https://github.com/otzpt/Codebreu), three rounds each, 78 checks per round. The harness is not in this repo because the prompt comes from an AGPL/GPL project; [what it did and the full results](results/codebreu-prompt/).
+
+| Setup | Average | Minutes per round |
+|---|---|---|
+| Q4_K_M, Ollama | 98% | 42 (clean round) |
+| IQ3_XXS, Strata, effort high | 96% | 10 |
+| IQ3_XXS, Strata, effort xhigh | 90% | 15 to 25 |
+
 ## Where the speed comes from
 
 Same 8 GB card, same prompts, each setup from a fresh load ([details and raw output](results/speed/)):

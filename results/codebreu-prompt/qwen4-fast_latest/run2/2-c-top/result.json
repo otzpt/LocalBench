@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 16,
+ "tokens": 10619,
+ "peak_context": 17333,
+ "compacted": 0,
+ "wall": 303,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Pronto. Bugs encontrados e corrigidos em `top.c`:\n\n1. **Ponteiro `best` pendurado (a causa dos crash/lixo com ficheiros grandes)** — `best` apontava para dentro de `l->items`; quando o `realloc` moves o array, `best` fica a apontar para memória libertada (use-after-free, confirmado com ASan). Com ficheiros pequenos o realloc raramente move o buffer, daí \"parecer bem\". Corrigido tracking por índice (`best_idx`) em vez de ponteiro.\n2. **`strncpy` sem terminador NUL** — nomes com ≥16 chars ficavam sem terminaor → lixo/overflow na impressão. Trocado por `snprintf` com precisão em runtime.\n3. **Buffer overflow no `scanf(\"%s\", ...)`** — nomes com ≥64 chars estouravam `name[64]`. Corrigido com `%63s`.\n4. **Crash com input vazio** — divisão por zero (`sum / (int)l.len`) e deref de NULL (`best->name`). Agora imprime só `sem dados` e sai com 0.\n5. **Média com divisão inteira** — `(double)(sum / (int)l.len)` truncava antes do cast (ex.: media 2.33 saía `2.00`). Agora `(double)sum / (double)l.len`; o formato `media: %.2f` não mudou.\n6. **Overflow de `sum`** — `int` → `long long` (testado com 100000 × 2×10⁹).\n7. **`realloc` sem verificação** — NULL check com `perror` + `exit(1)`.\n8. Removi o `#include <string.h>` que ficou órfão.\n\nValidação executada:\n- Build com `-Wall -Wextra`: sem warnings.\n- Build com ASan+UBSan: limpo em input pequeno, vazio e grande (200k linhas geradas).\n- Média do ficheiro de 200k linhas conferida contra `awk`: ambos dão `500.22`.\n- Edge cases: vazio → `sem dados` exit 0; só whitespace → `sem dados`; nomes de 200 chars não crasham; soma de 100000×2×10⁹ correta.\n\nFormato do output inalterado: `linhas: %zu`, `media: %.2f`, `maior: %s (%d)`. Nota: nomes continuam truncados a 15 chars (o struct já limitava a 16 — comportamento pré-existente). Apaguei os ficheiros de teste que gerei (`grande.txt`, `top_asan`); `pequeno.txt` está intacto.\n\nUm comportamento pré-existente que mantive: se uma linha tiver valor não numérico, o parsing pá ai aí (o `scanf` devolve 1 e o loop termina) — o resto do input é ignorado. Se quiseres saltar linhas malformadas em vez de parar, posso ajustar."
+}

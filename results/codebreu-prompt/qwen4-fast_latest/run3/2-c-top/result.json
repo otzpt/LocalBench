@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 15,
+ "tokens": 14314,
+ "peak_context": 19489,
+ "compacted": 0,
+ "wall": 311,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Pronto. Bugs encontrados e corrigidos em `top.c`:\n\n**Causas do crash/lixo com ficheiros grandes:**\n1. **Ponteiro `best` pendurado** — `best = e` apontava para dentro do array gerido por `realloc`; quando o array crescia e mudava de sítio, `best` ficava a apontar para memória livre. Agora guardo o índice (`size_t best`), que sobrevive ao realloc.\n2. **Buffer overflow** — `scanf(\"%s %d\", name, ...)` sem largura num buffer de 64 bytes rebentava a pilha com nomes longos. Substituí por `getline`, que aloca dinamicamente e não tem limite.\n3. **`strncpy` sem terminação** — nomes ≥ 16 bytes ficavam sem NUL e o `%s` lia além do campo (o \"lixo no nome\"). Os nomes agora são guardados com `malloc`/`memcpy` completos, sem truncamento.\n4. **Overflow de `sum`** — `int` a somar 2M de valores passa `INT_MAX` (teste: 4.99×10⁹). Agora é `long long`.\n\n**Outros bugs:**\n5. **Input vazio** — `best == NULL` + divisão por zero. Agora imprime só `sem dados` e sai com 0 (também para input só de espaços/linhas em branco).\n6. **Média truncada** — `(double)(sum / (int)l.len)` fazia divisão inteira antes do cast; agora `(double)sum / (double)l.len`.\n7. **`realloc` sem verificação** — agora verifica e sai com erro em stderr se falhar.\n8. Nomes mal formados (sem valor, valor não numérico, fora do intervalo de `int`) são agora saltados em vez de abortarem a leitura do ficheiro todo. CRLF tratado.\n\n**Validação (executado):**\n- `pequeno.txt` → output idêntico ao formato anterior (`linhas: 3`, `media: 20.00`, `maior: ze (30)`); empty/whitespace → `sem dados`, exit 0.\n- Ficheiro de 2M linhas com nomes até 40 chars: conta todas as linhas, média `2498.47` confere com o cálculo em Python, nome completo no `maior`, 0.13s.\n- Build sem warnings com `-Wall -Wextra`; binário também compilado com `-fsanitize=address,undefined` e passou limpo em todos os casos.\n\nNota: precisei de `#define _POSIX_C_SOURCE 200809L` no topo do ficheiro porque `-std=c17` esconde a declaração de `getline`. O formato do output (`linhas:`/`media:`/`maior:`) não mudou."
+}

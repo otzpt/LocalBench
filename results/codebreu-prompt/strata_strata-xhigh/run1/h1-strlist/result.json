@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 15,
+ "tokens": 9440,
+ "peak_context": 13854,
+ "compacted": 0,
+ "wall": 105,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito: `strlist.h` (header-only, sem `.c`). O `main.c` não foi tocado.\n\n## API\n\n| Função | Assinatura | Comportamento |\n|---|---|---|\n| `sl_init` | `void sl_init(StrList *l)` | Lista vazia. Não falha; a memória só é pedida na primeira `sl_add`. |\n| `sl_add` | `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** da string. `1` = ok, `0` = argumentos inválidos ou `malloc`/`realloc` falhou (nesse caso a lista não muda). |\n| `sl_get` | `char *sl_get(StrList *l, int i)` | Apontador para a string na posição `i`, ou `NULL` se `i < 0` ou `i >= sl_count`. Podes ler/modificar o conteúdo, mas não `free()` essa string. |\n| `sl_remove` | `int sl_remove(StrList *l, int i)` | Liberta a string de `i` e desloca as restantes com `memmove` (ordem mantida). `1` ou `0`. |\n| `sl_find` | `int sl_find(const StrList *l, const char *s)` | Índice da primeira igualdade (`strcmp`, distingue maiúsculas), ou `-1`. |\n| `sl_count` | `int sl_count(const StrList *l)` | Número de strings; `0` se `l` for `NULL`. |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta todas as strings e o array e deixa a lista vazia **pronta a usar outra vez** (não precisas de um novo `sl_init`). |\n\n## Uso\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");          /* 1 */\nsl_add(&l, \"mundo\");\nsl_add(&l, \"adeus\");\n\nputs(sl_get(&l, 1));        /* mundo */\nprintf(\"%d\\n\", sl_count(&l));  /* 3 */\nprintf(\"%d\\n\", sl_find(&l, \"mundo\")); /* 1 */\n\nsl_remove(&l, 0);           /* remove \"ola\"; ficam mundo, adeus */\nsl_free(&l);\n```\n\nNotas de implementação:\n- Funções são `static inline`, cada `.c` que inclua o header tem a sua cópia — sem símbolos duplicados na ligação (verificado com `nm`). Requer C99 ou superior (default em gcc/clang modernos); se compilares com `-std=c89`, tira o `inline`.\n- Crescimento duplo a partir de `SL_INIT_CAP` (8), com clamp a `INT_MAX` para não estourar o `int`.\n- `sl_init`/`sl_add`/`sl_remove`/`sl_free` toleram `NULL`, e os índices negativos são rejeitados em vez de ler fora do array.\n\n## Validação\nEscrevi um ficheiro de teste temporário (fora do projeto em termos de conteúdo, apagado no fim) com casos de: cópia independente do original, duplicados, string vazia, índices inválidos, remoção no meio/fim/manter ordem, `sl_find` ausente, 500 inserções + 250 remoções, reutilização após `sl_free`, e duas traduções de objeto a incluir o mesmo header.\n\n- `gcc -std=c99 -Wall -Wextra -Wpedantic -Werror` → compila e passa todos os asserts (idem `clang`).\n- `gcc -fsanitize=address,undefined` → sem fugas de memória nem UB reportados.\n- Valgrind não correu neste ambiente (falta debuginfo do `ld.so`), por isso usei o LeakSanitizer.\n\nQueres que eu acrescente um `sl_clear` (esvaziar sem libertar a capacidade) ou um `sl_insert`/`sl_set`?"
+}

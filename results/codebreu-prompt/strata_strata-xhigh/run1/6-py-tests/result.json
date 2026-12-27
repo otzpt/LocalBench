@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 19,
+ "tokens": 52020,
+ "peak_context": 41474,
+ "compacted": 15,
+ "wall": 635,
+ "passed": 13,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   false
+  ]
+ ],
+ "final": "Criado `test_slots.py` (54 testes, `unittest`). `slots.py` não foi tocado.\n\n**Executar:** `python3 -m unittest test_slots -v`\n\n**O que está coberto**\n\n- `TestParseDuration` — exemplos do docstring, combinações (`0h`, `0h0m`, `10h30m`), a regra dos <60 min só se aplicam depois das horas, minutos isolados sem teto (`60m`, `90m`), rejeição de vazio/espaços, ordem `h` antes de `m`, unidades repetidas, `1h60m`, lixo (`1.5h`, `+1h`, `1h30`), maiúsculas, valores grandes.\n- `TestMerge` — ordenação, sobreposição, **encostamento** (`(0,10)+(10,20)` → `(0,20)` vs gap de 1 min que não funde), intervalos aninhados/contidos, intervalos de comprimento zero, coordenadas negativas, chains de sobreposição, **input não mutado**, output sempre em tuplos, aceita qualquer iterável, idempotência.\n- `TestFreeSlots` — clamp nos dois limites, busy totalmente fora do dia e intercalado, busy de comprimento zero ignorado, `min_length` exatamente no limite e um abaixo (off-by-one), gap de trailing, gap curto entre blocos, dia vago, dia invertido, dia negativo, `min_length=0`, busy não mutado, tipo do retorno.\n- `TestMergeInvariants` / `TestFreeSlotsInvariants` — 500 casos aleatórios (sementes fixas) cada: merge tem de sair ordenado, estritamente separado, com a mesma cobertura de minutos e idempotente; `free_slots` é comparado com um **oráculo minuto a minuto** (`_reference_free_slots`), incluindo input \"sujo\" (intervalos invertidos, duplicados, de comprimento zero).\n\n**Validação (medido)**\n\n- `python3 -m unittest test_slots` → `Ran 54 tests ... OK` (0,013 s).\n- Mutation testing: apliquei 18 bugs propositais a uma cópia do `slots.py` em `/tmp` — **todos apanhados**. Exemplos: `<=` → `<` no merge (encostamento), `max(end)` removido (aninhados), `sorted()` removido, `sorted()` in-place (muta o input), clamp superior/inferior removido, `>=` → `>` no `min_length`, `start >= end` → `start > end`, regex desancorada, `min_length=0` por omissão. O original ficou intacto (`md5 6ddaa58a...`, timestamp inalterado).\n\n**Três observações que não transformei em testes** (comportamento atual, ambíguo se é intenção — digo o que verificaria):\n\n1. `\\d` aceita dígitos não-ASCII: `parse_duration(\"١h\")` devolve 60 (OBSERVED). Se a intenção for ASCII-only, é um bug latente que a suite não deteta; o teste seria `assertRaises` ou `[0-9]` no regex.\n2. `parse_duration(None)` lança `TypeError`, não `ValueError`, embora o docstring diga \"ValueError for anything else\" (OBSERVED).\n3. Com `min_length=0` e o dia todo ocupado, `free_slots` devolve slots de comprimento zero, e.g. `(-5, -5)` e `(25, 25)` (OBSERVED em 11545 casos aleatórios; só acontece com `min_length=0`). Por isso a comparação com o oráculo usa `min_length >= 1`, e o caso 0 só verifica invariantes (ordenado, dentro dos limites, sem sobreposição) — não enjeito esse comportamento como correto.\n\nQueres que adicione um teste para algum destes três (por exemplo, forçar `ValueError` em `parse_duration(None)`)?"
+}

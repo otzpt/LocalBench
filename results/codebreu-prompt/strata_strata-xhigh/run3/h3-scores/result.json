@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 24,
+ "tokens": 59743,
+ "peak_context": 67363,
+ "compacted": 10,
+ "wall": 608,
+ "passed": 17,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   false
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "`scores.h` is in place; `main.c` untouched.\n\n## What's in it\n\nEverything is `static inline`, so you can `#include \"scores.h\"` in as many `.c` files as you want — no duplicate symbol errors at link time (verified with a two-translation-unit build).\n\n| Function | Returns | Notes |\n|---|---|---|\n| `hs_init(&s)` | – | zeroes the table, call it first |\n| `hs_add(&s, \"name\", 120)` | `int` | inserts highest-first; returns rank `1..10`, or `0` if it didn't fit. Ties: the older entry keeps its place, so a score equal to the lowest of a full table is rejected (`0`). Name is truncated to 15 chars; control chars (newline, tab) become spaces |\n| `hs_count(&s)` | `int` | entries stored, `0..10` |\n| `hs_name(&s, i)` | `const char *` | `i` is 0-based; out of range gives `\"\"` (never NULL) |\n| `hs_score(&s, i)` | `long` | 0-based; out of range gives `0`. Print with `%ld` |\n| `hs_save(&s, \"file\")` | `1`/`0` | `0` on bad path, disk full, etc. |\n| `hs_load(&s, \"file\")` | `1`/`0` | `0` = file couldn't be opened/read → table left untouched (so after `hs_init` a missing file just leaves it empty). `1` = read; garbage lines are skipped, never a crash |\n\nHelpers/macros: `Scores` struct, `HS_SLOTS` (10), `HS_NAME` (15), plus internal `hs_copy_name`.\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores scores;\n\nvoid game_start(void) {\n    hs_init(&scores);\n    hs_load(&scores, \"scores.dat\");   /* 0 when the file is missing: fine */\n}\n\nvoid game_over(const char *name, long points) {\n    int rank = hs_add(&scores, name, points);\n    if (rank > 0)\n        printf(\"high score! place %d\\n\", rank);\n    hs_save(&scores, \"scores.dat\");\n}\n\nvoid print_table(void) {\n    int i, n = hs_count(&scores);\n    for (i = 0; i < n; i++)\n        printf(\"%2d. %-15s %ld\\n\", i + 1, hs_name(&scores, i), hs_score(&scores, i));\n}\n```\n\nFile format is plain text, one entry per line, score first then the name (spaces in names are fine):\n\n```\n# high scores v1\n1500 alan turing\n1200 Ada Lovelace\n```\n\n## Validation (ran, not assumed)\n\n- Test program (kept in `/tmp`, not in your project) covering: ordering + tie rule, a 500-insert fuzz against an independent model, the 15-char name cap, full-table behavior, save/load round trip, missing file, and broken files (empty, comments, non-numeric, no name, CRLF, 30-digit overflow, negative, no trailing newline, 4095-char line, binary garbage with NUL/high bytes).\n- Compiles clean under `gcc -std=c99/-c11 -O2/-c17` and `clang` with `-Wall -Wextra -Werror -pedantic`; ASan+UBSan run clean; a TU that includes the header but uses nothing from it produces no warnings.\n- Two bugs the tests caught and I fixed: the insert loop wrote one slot past the end on a full table, and it failed to grow the table on a normal insert.\n\nOne caveat worth knowing: if you call `hs_name`/`hs_score` with a *literal* out-of-range index and compile with `-O2 -Werror`, GCC can emit a bogus `-Warray-bounds` warning about the now-dead branch. Runtime behavior is correct; using a variable index avoids it.\n\nWant me to add a `scores.dat` sample file or a `hs_rank_of` lookup helper?"
+}

@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 6,
+ "tokens": 10771,
+ "peak_context": 14802,
+ "compacted": 0,
+ "wall": 103,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `/work/test_slots.py` com 40 testes — todos passam contra o `slots.py` atual (que não foi alterado).\n\nO que os testes cobrem, para apanhar regressões futuras e não só casos fáceis:\n\n**`parse_duration`**\n- Formatos básicos, zeros (`\"0h\"`, `\"0m\"`, `\"0h0m\"`), valores grandes.\n- Fronteira crítica: `\"60m\"` é válido (regra dos <60 min só se aplica com horas presentes), mas `\"1h60m\"` levanta `ValueError`.\n- String vazia levanta erro — este teste apanha alguém que remover a verificação `not text`, já que o regex sozinho faz match de `\"\"` e devolveria 0 silenciosamente.\n- 14 formatos inválidos com `subTest`: `\"1h30\"` (sem `m`), maiúsculas, espaços, negativos, floats, `\"1h2h\"`.\n\n**`merge`**\n- Intervalos que se tocam (`(0,10),(10,20)`) fundem — apanha quem trocar `<=` por `<`.\n- Input não ordenado é ordenado; input encadeado `(0,5),(3,8),(6,12),(11,20)` funde num só — apanha merges que comparam só com um lado.\n- Aninhados, duplicados, lista de input não modificada, devolve lista nova, aceita iteradores.\n\n**`free_slots`**\n- Busy a cortar nos limites do dia (antes/depois), busy a cobrir o dia todo, busy totalmente fora.\n- Fronteira `>=` vs `>`: gap exatamente igual a `min_length` entra; um minuto a menos não entra.\n- Busy não ordenado e sobreposto — apanha quem remover o `merge()`/sort, poisproduz slots errados/sobrepostos.\n- Resultado ordenado e disjunto (verificação explícita), busy não modificado.\n- Dois exemplos de dia de trabalho real (9h–17h), um deles com `min_length=60` a descartar o gap de 30 min.\n\nValidação: `python -m unittest test_slots` → **40 testes, OK**."
+}

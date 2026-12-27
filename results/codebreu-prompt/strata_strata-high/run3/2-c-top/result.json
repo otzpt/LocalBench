@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 16,
+ "tokens": 15862,
+ "peak_context": 21581,
+ "compacted": 0,
+ "wall": 156,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Bugs corrigidos em `top.c`:\n\n**Os que causavam crash/lixo em ficheiros grandes:**\n1. **`best` era ponteiro para dentro do array** — quando `push` faz `realloc` e move a memória, o ponteiro fica pendurado (UB). Agora guarda o **índice** do melhor elemento.\n2. **`strncpy(e->name, name, NAME_MAX_LEN)`** — nomes com ≥16 chars ficavam sem terminador NUL → `%s` lia fora do buffer (lixo). Reproduzi: o código antigo imprimia `nomelongo4999_ex` seguido de bytes de heap (`cd 13`). Agora copia `NAME_MAX_LEN-1` e termina manualmente (nomes longos truncam a 15 chars, sem lixo).\n3. **Overflow de `int sum`** — em ficheiro de 200k linhas com valores até 99999, o antigo deu `media: 7106.00` em vez do correto `50055.85`. Agora `long long`.\n4. **`scanf(\"%s\", name)` em buffer de 64** — token mais longo que 63 chars transbordava a stack. Agora `%63s`.\n5. **`realloc` sem checagem** — em falha, `l->items` virava NULL e o código dereferenciava. Agora devolve erro, imprime `erro: sem memoria` e sai com 1.\n\n**Input vazio:** o antigo dava segfault (reproduzi: exit 139). Agora imprime só `sem dados` e sai com 0, como pediste.\n\n**Bónus:** a média era calculada com divisão inteira (`sum / (int)l.len` antes do cast) — ex.: `a 1\\nb 2` dava `1.00`. Agora `(double)sum / (double)l.len` dá `1.50`. O formato (`linhas:`, `media: %.2f`, `maior: %s (%d)`) não mudou.\n\n**Validação:** build limpo com `-Wall -Wextra -O2` (sem avisos); testes com `pequeno.txt`, vazio, média não inteira, ficheiro de 200001 linhas com o máximo na primeira linha (stressa o realloc), nomes longos, e tudo corrido também com `-fsanitize=address,undefined` sem erros. Média conferida contra cálculo independente em awk. Os ficheiros de teste e o binário `top_old` foram removidos.\n\nNota: nomes com mais de 15 caracteres são truncados (o struct só tem 16 bytes para o nome) — se precisas de nomes mais longos, é só aumentar `NAME_MAX_LEN`."
+}

@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 13,
+ "tokens": 12341,
+ "peak_context": 16905,
+ "compacted": 0,
+ "wall": 274,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `/work/ini.h` is the whole library — header-only, everything `static inline`, so you can include it in any number of `.c` files with no duplicate-symbol errors. `main.c` untouched.\n\n## Functions\n\n| Function | What it does |\n|---|---|\n| `Ini *ini_load(const char *path)` | Opens and parses the file. Returns `NULL` if the file can't be opened or a malloc fails. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Value for `key`, or `def` if the key is missing. Pointer is owned by `cfg` (valid until `ini_free`). |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Same, parsed as base-10 int. Returns `def` if the key is missing **or** the value isn't a fully numeric integer (signs like `-5`/`+5` are fine; `12abc`, empty, and int-overflow all give `def`). |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe with `NULL`. |\n\nTypes: `Ini` (opaque-ish struct) and `IniEntry` (internal list node — don't touch).\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nint main(void)\n{\n    Ini *cfg = ini_load(\"app.ini\");\n    if (!cfg) { /* file missing/unreadable */ }\n\n    const char *name = ini_get(cfg, \"name\", \"anonymous\");\n    int port = ini_get_int(cfg, \"port\", 8080);\n\n    ini_free(cfg);\n    return 0;\n}\n```\n\n## Behavior notes\n\n- Blank lines and lines starting with `#` ignored; spaces/tabs around key and value trimmed.\n- First `=` splits key/value, so `url = http://x/?a=1&b=2` keeps everything after the first `=`.\n- Repeated keys: last one wins. Keys are case-sensitive.\n- Lines with no `=` and entries with an empty key (`= value`) are silently ignored.\n- CRLF and UTF-8 BOM (Notepad-on-Windows files) handled. Values can be any length (buffer grows).\n- `ini_get`/`ini_get_int` tolerate a `NULL` cfg and return the default.\n\nValidated: compiled with `gcc -Wall -Wextra -pedantic` (c99 and c11) from two separate `.c` files including the header — no warnings, no duplicate symbols; all functional assertions passed, and an ASan/UBSan run was clean (no leaks). Test files were removed afterward."
+}

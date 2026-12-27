@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 6795,
+ "peak_context": 11255,
+ "compacted": 0,
+ "wall": 176,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Corrigido em `top.c`. Bugs encontrados e resolvidos:\n\n**Os que causavam crash/lixo:**\n1. **Ponteiro `best` dangling** — `best` guardava um ponteiro para dentro de `l.items`; quando `realloc` movia o array (ficheiros grandes), o ponteiro ficava inválido → segfault ou lixo. Agora guarda-se um **índice**, que sobrevive à realocação.\n2. **`scanf(\"%s\", ...)` sem limite** — nomes com mais de 63 bytes estouravam o buffer `name[64]`. Agora `%63s`.\n3. **`strncpy` sem terminação NUL** — nomes ≥ 16 bytes ficavam sem terminador e o `printf` lia memória adjacente (o \"lixo no nome\"; o gcc já avisava). Agora copia `NAME_MAX_LEN - 1` e força `'\\0'`.\n4. **Input vazio** — divisão por zero (`sum / l.len` com `len=0`) e dereferência de `best == NULL` → SIGFPE. Agora: se `l.len == 0`, imprime só `sem dados` e sai com 0.\n\n**Outros problemas:**\n5. **Média com divisão inteira** — `(double)(sum / l.len)` truncava antes de converter; agora `(double)sum / (double)l.len` (o formato `%.2f` mantém-se).\n6. **Overflow de `sum`** — era `int`; com ficheiros grandes e valores altos era UB. Agora `long long`.\n7. **`realloc` sem verificação** — falha de alocação escrevia em NULL; agora `perror` + `exit(1)`.\n\n**Validação (executado):**\n- `pequeno.txt`: `linhas: 3 / media: 20.00 / maior: ze (30)` — formato idêntico ao anterior.\n- Vazio e só-espacos: `sem dados`, exit 0.\n- Ficheiro com 200 000 linhas de nomes aleatórios: sem crash, média e máximo corretos (confirmado cruzando com `sort`).\n- Build com `-fsanitize=address,undefined`: limpo em todos os casos, incluindo `INT_MAX` e nomes longos.\n\nNota: nomes com mais de 15 caracteres são truncados a 15 — inerente ao `struct entry` de tamanho fixo (`NAME_MAX_LEN 16`). Se precisares de nomes arbitrariamente longos, habría que guardar os nomes dinamicamente; diz se queres isso."
+}

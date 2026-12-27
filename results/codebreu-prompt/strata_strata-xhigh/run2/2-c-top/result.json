@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 20,
+ "tokens": 20881,
+ "peak_context": 27331,
+ "compacted": 0,
+ "wall": 229,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. `top.c` reescrito; bugs reproduzidos antes de corrigir.\n\n## Bugs corrigidos (todos observados/reproduzidos)\n\n1. **`best` era ponteiro para dentro do array** — `realloc` move o bloco e o ponteiro fica pendurado. Reprodução (50001 linhas, máximo na 1ª linha): `maior: linhas: 50001` … ` (979462500)` — lia heap já reutilizado. Agora guarda-se **índice**, não ponteiro.\n2. **`strncpy(e->name, name, NAME_MAX_LEN)` não punha NUL** com nomes ≥16 chars → `printf(\"%s\")` ia ler para lá do campo. Reprodução: `maior: abcdefghijklmnop^E (5)`. Agora `snprintf` para um campo de 64 bytes.\n3. **Input vazio** → `sum / l.len` dava divisão por zero (`SIGFPE`, exit 136) e depois `best->name` NULL. Agora imprime só `sem dados` e sai com 0.\n4. **`scanf(\"%s\", name)` em `char name[64]` sem limite de largura** → overflow de stack. Leitura passou a ser por linha (`getline`), sem buffer fixo.\n5. **Média truncada**: `(double)(sum / l.len)` dividia inteiros antes do cast. Reprodução: 24.00 em vez de 25.00 real.\n6. **`sum` como `int`** → overflow; agora `long long`.\n7. **Valores > INT_MAX**: `%d` da glibc guardava `-1`. Reprodução: `maior: x (-1)`, `media: -1.00`. Agora `long long` + `%lld`.\n8. **`realloc` sem verificação** → NULL/leak. Agora erro limpo em stderr e `exit(EXIT_FAILURE)`.\n9. **Uma linha malformada abortava o parse todo**, perdendo o resto do ficheiro. Agora cada linha é independente; as inválidas (sem valor, valor não numérico, vazia, valor fora de `long long`) são ignoradas.\n\nFormato de output intacto: `linhas: %zu`, `media: %.2f`, `maior: %s (...)` — `pequeno.txt` dá exatamente o mesmo output de antes.\n\n## Alterações de comportamento a saber\n\n- Nomes podem ter espaços (tudo antes do último token é o nome) e são cortados a 63 chars com NUL garantido.\n- Valores com mais de 19 dígitos são ignorados em vez de virarem `-1`.\n- Empates: mantém-se o primeiro.\n- Necessita `#define _POSIX_C_SOURCE 200809L` (para `getline`); com gcc/Linux está OK.\n\n## Validação\n\n- `make` limpo, também sem avisos com `-Wpedantic -Wshadow`.\n- Build com `-fsanitize=address,undefined`: sem erros de memória, sem leaks, sem UB, em todos os ficheiros de teste (1M linhas, nome de 70 chars, linha de 20 MB, CRLF, sem newline final, input vazio, `/dev/null`).\n- 1 000 000 linhas em 57 ms; uma linha de 20 MB processada sem problema.\n\nNota: não há repositório git em `/work`, por isso não commitei nada. Queres que adicione um alvo `test` no Makefile com estes casos?"
+}

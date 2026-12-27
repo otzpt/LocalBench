@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 14,
+ "tokens": 16457,
+ "peak_context": 21300,
+ "compacted": 0,
+ "wall": 378,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `ini.h` is the only new file; `main.c` untouched. All functions are `static`, so including it in multiple `.c` files causes no duplicate-symbol errors (verified by linking two TUs that both include it).\n\n## Functions\n\n| Function | Description |\n|---|---|\n| `Ini *ini_load(const char *path)` | Reads and parses the file. Returns `NULL` if it can't be opened or read. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Returns the value text, or `def` if the key isn't there. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Same, parsed as int. Returns `def` if the key is missing, empty, not a valid integer, or out of `int` range. Accepts an optional `+`/`-` sign. |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe to call with `NULL`. |\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) { /* handle error */ }\n\nconst char *name = ini_get(cfg, \"name\", \"anonymous\");\nint port = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\nBehavior notes:\n- Blank lines, whitespace-only lines, and lines starting with `#` are ignored.\n- Whitespace around keys and values is stripped (including `\\r`, so CRLF files work).\n- The value is everything after the **first** `=`, so `url = http://x/a=b` keeps both `=`. Values of any length (buffer grows as needed).\n- Repeated keys: last occurrence wins.\n- `ini_get`/`ini_get_int` also tolerate a `NULL` cfg (return the default), so a failed `ini_load` doesn't crash lookups.\n- A line with no `=` is treated as a key with an empty value (`ini_get` returns `\"\"`, not the default) — tell me if you'd rather have those lines ignored.\n\nVerified: compiles clean with `-Wall -Wextra -Werror` under `-std=c99`, `-std=c11 -pedantic`, and `-O2`; tested load/defaults/duplicates/values with `=`/1000-char values/CRLF/missing file/NULL-cfg — all passed. Test files were removed afterward."
+}

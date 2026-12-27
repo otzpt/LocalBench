@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 5,
+ "tokens": 3654,
+ "peak_context": 7261,
+ "compacted": 0,
+ "wall": 38,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. `strlist.h` criado em `/work/strlist.h` — header-only, todas as funções são `static inline`, podes incluí-lo em quantos `.c` quiseres sem conflitos de链接. Validei com `gcc -std=c11 -Wall -Wextra -Werror`: testes de todas as funções passaram e a inclusão em dois ficheiros `.c` compila sem erros. `main.c` não foi tocado.\n\n## Funções\n\n| Função | O que faz | Devolve |\n|---|---|---|\n| `sl_init(&l)` | inicializa a lista (não aloca nada) | — |\n| `sl_add(&l, \"texto\")` | guarda uma **cópia** do texto; cresce a lista automaticamente | `1` ok, `0` se falhar (memória) |\n| `sl_get(&l, i)` | devolve o texto no índice `i` | `char *` ou `NULL` se `i` não existe |\n| `sl_remove(&l, i)` | remove o índice `i`, os outros mantêm a ordem | `1` ok, `0` se `i` não existe |\n| `sl_find(&l, \"texto\")` | procura por comparação exata | índice (`long`) ou `-1` |\n| `sl_count(&l)` | número de elementos | `size_t` |\n| `sl_free(&l)` | liberta tudo e deixa a lista pronta a reutilizar | — |\n\n## Exemplo de uso\n\n```c\n#include \"strlist.h\"\n#include <stdio.h>\n\nint main(void) {\n    StrList l;\n    sl_init(&l);\n\n    sl_add(&l, \"ola\");\n    sl_add(&l, \"mundo\");\n    sl_add(&l, \"xyz\");\n\n    printf(\"%zu itens\\n\", sl_count(&l));          /* 3 */\n    printf(\"%s\\n\", sl_get(&l, 1));                /* mundo */\n    printf(\"indice: %ld\\n\", sl_find(&l, \"xyz\"));  /* 2 */\n\n    sl_remove(&l, 0);                             /* remove \"ola\", ordem dos outros mantem-se */\n    printf(\"%s\\n\", sl_get(&l, 0));                /* mundo */\n\n    sl_free(&l);                                  /* liberta e reutilizavel */\n    return 0;\n}\n```\n\nNotas:\n- Os índices (`i`) são `size_t`; `sl_find` devolve `long` para poder dar `-1`.\n- `sl_get` devolve `char *` — se o modifies, alteras o conteúdo guardado na lista.\n- `sl_free` recria a lista vazia, podes chamar `sl_add` outra vez sem `sl_init`."
+}

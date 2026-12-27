@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 7451,
+ "peak_context": 11704,
+ "compacted": 0,
+ "wall": 76,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `/work/ini.h` is the only file I created; `main.c` untouched. Verified: compiles clean with `-std=c99 -Wall -Wextra -Werror`, works when included in two separate `.c` files (all functions `static inline`, so no duplicate-symbol or unused warnings), and a test program passed all assertions (defaults, `=` inside values, spaces stripped, `#`/blank lines skipped, last duplicate wins, non-numeric → default, missing file → NULL).\n\n## API\n\n| Function | Behavior |\n|---|---|\n| `Ini *ini_load(const char *path)` | Parses the file. Returns `NULL` if it can't be opened. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Value text, or `def` if key missing. Returns `def` if `cfg` is `NULL`. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Value as int, or `def` if key missing **or** value isn't a valid integer (also out of `int` range). |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe with `NULL`. |\n\nTypes: `Ini` (opaque struct) and `IniEntry` (linked list node).\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) {\n    fprintf(stderr, \"cannot open file.ini\\n\");\n    return 1;\n}\n\nconst char *host = ini_get(cfg, \"host\", \"localhost\");\nint port = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\nNotes:\n- Lines are split at the **first** `=`, so `url = http://x?a=1&b=2` keeps the whole rest as the value. Values of any length (line buffer grows dynamically).\n- Whitespace around keys/values is stripped; leading whitespace before `#` is also treated as a comment.\n- Lines with no `=` are ignored.\n- Values are owned by the `Ini` — don't `free()` them; they die with `ini_free()`."
+}

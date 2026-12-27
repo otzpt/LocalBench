@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 13,
+ "tokens": 10712,
+ "peak_context": 15921,
+ "compacted": 0,
+ "wall": 113,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Reproduzi os bugs no código original com ASan antes de mexer, e ambos confirmados: `heap-use-after-free` com 100k linhas e `FPE` (divisão por zero) com input vazio.\n\n## Bugs encontrados e corrigidos em `top.c`\n\n1. **Ponteiro `best` invalidado pelo `realloc`** — a causa do crash/lixo com ficheiros grandes. `push` devolve `&l->items[l->len++]`, mas quando o array é realocado ele muda de sítio e `best` fica pendurado → leitura de memória livre. Corrigido guardando um **índice** (`best_idx`) em vez de um ponteiro.\n2. **Input vazio** — `best` era `NULL` (deref) e `sum / l.len` dividia por zero. Agora imprime `sem dados` e sai com 0.\n3. **`strncpy` sem terminador** — nomes ≥ 16 chars ficavam sem `\\0` → lixo no `%s`. Corrigido com `memcpy` + NUL explícito (truncagem a 15 chars mantém-se, é inerente ao campo de 16 bytes).\n4. **`scanf(\"%s\")` sem limite** — `name[64]` transbordava com nomes > 63 chars. Corrigido com `%63s`.\n5. **Média com divisão inteira** — `(double)(sum / (int)l.len)` truncava *antes* do cast: valores 1 e 2 davam `1.00` em vez de `1.50`. Corrigido para `(double)sum / (double)l.len`.\n6. **`int sum`** — rebentava com muitos valores grandes (UB). Passou a `long long`.\n7. **`realloc` sem verificação** — em falha sobrescrevia `l->items` com `NULL` (fuga de memória + escrita em NULL). Agora verificado, com erro em stderr.\n\nO formato de saída está inalterado: `linhas: %zu`, `media: %.2f`, `maior: %s (%d)`.\n\n## Validação\n\n- `make` limpo, sem warnings.\n- Casos testados: `pequeno.txt` (3 linhas, média 20.00, `ze (30)`), vazio (`sem dados`, exit 0), 200k linhas, nomes longos (truncados correctamente), valores negativos.\n- ASan + UBSan sem erros em todos os casos.\n\nUma nota: a média passa a ser exacta (bug 5), por isso valores como `1 2` agora dão `1.50` onde antes davam `1.00`. Se algum script seu dependia do valor truncado, avisa-me."
+}

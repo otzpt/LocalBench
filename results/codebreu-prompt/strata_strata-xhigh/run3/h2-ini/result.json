@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 17,
+ "tokens": 15344,
+ "peak_context": 21399,
+ "compacted": 0,
+ "wall": 156,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Created `/work/ini.h`. `main.c` untouched.\n\n## API\n\n```c\n#include \"ini.h\"\n\nIni *ini_load(const char *path);                 /* NULL if the file can't be opened\n                                                   (or memory runs out) */\nconst char *ini_get(const Ini *cfg, const char *key, const char *def);\nint ini_get_int(const Ini *cfg, const char *key, int def);\nvoid ini_free(Ini *cfg);                         /* NULL-safe */\n```\n\nEverything is `static` (internal linkage), so you can `#include \"ini.h\"` in as many `.c` files as you want — no duplicate-symbol errors, and no warnings for functions you don't use in a given file.\n\n## Usage\n\n```c\nIni *cfg = ini_load(\"game.ini\");\nif (cfg == NULL) {\n    fprintf(stderr, \"cannot open game.ini\\n\");\n    return 1;\n}\n\nconst char *name  = ini_get(cfg, \"name\", \"anonymous\");   /* text, or default */\nint         level = ini_get_int(cfg, \"level\", 5);        /* int, or default */\n\nini_free(cfg);\n```\n\n## Parsing rules\n\n- `key = value`, split on the **first** `=`, so values may contain `=` (e.g. `url = http://x?a=1&b=2` keeps the whole thing).\n- Spaces/tabs around the key and value are stripped (key trimming is right-side only up to the `=`; value trimming is both sides). Values have no length limit — the line buffer doubles as needed.\n- Blank lines skipped; a line whose first non-space char is `#` is a comment (so `   # note` counts as a comment, not just `#note`).\n- A line with no `=` is skipped, as is a line with an empty key (`= value`).\n- Duplicate keys: the last value wins (the entry keeps its original position).\n- Keys are case-sensitive (`CASE` and `case` are different keys).\n- `key =` (empty value) returns `\"\"`, not the default — the key exists.\n- `ini_get_int` returns the default when the key is missing, the value isn't a plain integer (`abc`, `12abc`, `0x10`), or it overflows `int`. Negative numbers and a leading `+`/`-` are accepted.\n- CR LF line endings are handled; a final line without a trailing newline is read.\n- The `const char *` from `ini_get` belongs to `cfg` — valid until `ini_free(cfg)`. Copy it if you need it longer.\n- `cfg->count` is available if you want the number of keys.\n\n## Validation run\n\nBuilt a throwaway test suite in a temp dir (deleted afterwards): compiled `ini.h` with `gcc -std=c99/c11/c17/gnu99 -Wall -Wextra -Werror` and `clang -std=c17 -Wall -Wextra -Werror` — clean; all assertions passed (comments, blank lines, spacing, `=` inside value, 599-char value, duplicate key, missing/empty/non-numeric/overflowing ints, CRLF, no trailing newline, missing file, empty file). Two separate `.c` files including the header linked together fine, and a file that includes it but calls nothing produced no warnings. ASan+UBSan (leak detection verified working on a deliberate-leak control program) reported no leaks or UB. `valgrind` is broken on this machine (missing glibc debuginfo), so I used sanitizers instead.\n\nOne real bug surfaced during that run and is fixed: `ini_load` originally called `ferror(fp)` after `fclose(fp)` (use-after-free, flagged by GCC 16 `-Werror`); it now captures the error state before closing.\n\nWant me to add `ini_get_bool`/`ini_get_float`, or a `[section]`-aware variant? Say the word — right now sections like `[server]` are just skipped lines."
+}

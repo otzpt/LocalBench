@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 6,
+ "tokens": 22072,
+ "peak_context": 26446,
+ "compacted": 0,
+ "wall": 821,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `/work/test_slots.py` com 38 testes `unittest` — todos passam, e validei que apanham bugs: meti 6 mutações propositais num copy do `slots.py` (trocar `<=` por `<` no merge, remover o clamp, `>=` por `>` no `min_length`, remover o `sorted`, etc.) e todas foram apanhadas. O `slots.py` original não foi tocado.\n\nCobertura dos casos \"diffíceis\":\n\n**`parse_duration`**\n- Exemplos documentados + zeros (`\"0h0m\"`), leading zeros, valores huge.\n- A assimetria do cap: `\"60m\"`/`\"500m\"` passam (sem horas não há cap), mas `\"1h60m\"`, `\"0h60m\"`, `\"2h99m\"` lançam `ValueError`; `\"1h59m\"` passa.\n- Rejeição de tudo o que não é `Nh`/`Nm`/`NhM`: string vazia, `\"30\"` sem unidade, ordem trocada `\"30m1h\"`, `\"1h30\"` sem minutos, maiúsculas, espaços, `+`/`-`, `\"1h30m5s\"`.\n\n**`merge`**\n- Vazio, um só, input não Ordenado (sort), input **não mutado** (verificado após a chamada).\n- Fronteira exacta: `(0,60)+(60,120)` funde (tocam), mas `(0,60)+(61,120)` não (gap de 1 minuto).\n- Overlap, intervalo contido, duplicados, cadeia transitiva `(0,10),(5,20),(15,30),(25,40)` → `(0,40)`, cadeia de 1000 intervalos.\n- Teste randomizado (seed fixa, 200 casos): união de minutos preservada, resultado ordenado/disjunto, input intacto.\n\n**`free_slots`**\n- Dia vazio, busy a cobrir o dia todo, busy todo fora do dia (antes e depois — este último é o bug clássico do cursor que recua), busy partially outside (clamp nos dois lados).\n- `min_length` na fronteira exacta: gaps de exactly 100 passam com `min_length=100`, mas são excluídos com `101`; default=1 apanha gap de 1 minuto.\n- Busy por Ordem, duplicado, a tocar as boundaries do dia, input não mutado.\n- Teste randomizado (seed fixa, 200 casos) comparado contra uma **referência independente minuto-a-minuto** — é o que apanha regressions subtils de clamp/off-by-one que os casos fixos não apanhariam.\n\nCorrer: `python3 -m unittest test_slots` (ou `test_slots.py` directamente).\n\nUma nota: o teste randomizado de `merge` assume que `merge` não muta o input — se alguém alterar essa guarantee de propósito, o teste falha, o que é pretendido."
+}

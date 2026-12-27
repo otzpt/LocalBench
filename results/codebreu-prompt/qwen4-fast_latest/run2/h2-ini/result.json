@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 5175,
+ "peak_context": 9617,
+ "compacted": 0,
+ "wall": 478,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `ini.h` is in `/work`, header-only, all functions `static inline` so it compiles clean from multiple `.c` files (verified: two TUs, `-Wall -Wextra -Werror`, no duplicate symbols). `main.c` untouched.\n\n**Functions:**\n\n| Function | Behavior |\n|---|---|\n| `Ini *ini_load(const char *path)` | Parses the file, returns `NULL` if it can't be opened. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Returns the value string, or `def` if the key is absent. Pointer owned by the config — don't free it. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Returns the value as `int`. Returns `def` if the key is missing, empty, or not a valid base-10 integer (trailing junk like `12abc`, overflow, all rejected). |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe on `NULL`. |\n\n**How to use:**\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) { /* file could not be opened */ }\n\nconst char *name = ini_get(cfg, \"name\", \"anonymous\");\nint port         = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\n**Parsing rules implemented:**\n- First `=` on a line splits key/value, so values may contain `=` (e.g. `path=C:\\dir=x` works).\n- Leading/trailing spaces and tabs around key and value are stripped; `\\r` from CRLF files too.\n- Blank lines and lines whose first non-space char is `#` are skipped; lines without `=` are ignored.\n- Duplicate keys: last one wins.\n- Keys are matched case-sensitively (say the word if you want case-insensitive lookup).\n\n**Validation run:** compiled with `gcc -Wall -Wextra -Werror -std=c99` and ran a test covering comments, blank lines, whitespace, `=` inside values, duplicate keys, non-numeric values, negative numbers, empty values, missing file, and `ini_free(NULL)` — all passed."
+}

@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 16,
+ "tokens": 21455,
+ "peak_context": 26181,
+ "compacted": 0,
+ "wall": 232,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `ini.h` is in the project root; `main.c` untouched. Validated: two `.c` files both `#include \"ini.h\"`, compiled clean with `-std=c99` and `-std=c11 -Wpedantic -Wall -Wextra -Werror`, and all behaviors below verified by running the test binary.\n\n## The API\n\n```c\n#include \"ini.h\"\n```\n\n| Function | Signature | Behavior |\n|---|---|---|\n| `ini_load` | `Ini *ini_load(const char *path)` | Reads the file. Returns `NULL` if it can't be opened (or can't be read). |\n| `ini_get` | `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Returns the stored text, or `def` if the key isn't there. Pointer stays valid until `ini_free`. |\n| `ini_get_int` | `int ini_get_int(const Ini *cfg, const char *key, int def)` | Parses the value as an int; returns `def` if the key is missing, the value is empty, not a number (`\"abc\"`, `\"12x\"`), or out of `int` range. |\n| `ini_free` | `void ini_free(Ini *cfg)` | Frees everything. `NULL` is safe. |\n\n## Usage\n\n```c\n#include <stdio.h>\n#include \"ini.h\"\n\nint main(void) {\n    Ini *cfg = ini_load(\"config.ini\");\n    if (!cfg) {\n        fprintf(stderr, \"can't open config.ini\\n\");\n        return 1;\n    }\n\n    printf(\"%s\\n\", ini_get(cfg, \"host\", \"localhost\"));\n    printf(\"%d\\n\", ini_get_int(cfg, \"port\", 8080));\n\n    ini_free(cfg);\n    return 0;\n}\n```\n\n## Parsing rules (all tested)\n\n- Blank lines and lines starting with `#` (also indented `#`) are skipped; lines without a `=` are skipped.\n- Whitespace around key and value is stripped; a repeated key keeps the **last** value.\n- The value is everything after the **first** `=`, so `url = http://x/a=b?c` keeps both `=`. Values/lines of any length (the line buffer grows).\n- Files without a trailing newline on the last line work; `key =` (empty value) returns `\"\"`, not the default.\n- All functions are `static`, so including the header in multiple `.c` files is fine — no linker conflicts, no separate `.c` to compile.\n\nOne note: `ini_get_int` is decimal-only (`strtol` base 10), so `0x1F` returns the default. Say the word if you want hex accepted."
+}

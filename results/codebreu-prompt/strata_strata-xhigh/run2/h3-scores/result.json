@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 3,
+ "tokens": 8843,
+ "peak_context": 12472,
+ "compacted": 0,
+ "wall": 97,
+ "passed": 1,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   false
+  ],
+  [
+   "compiles",
+   false
+  ],
+  [
+   "works from two .c files",
+   false
+  ],
+  [
+   "no warnings",
+   false
+  ],
+  [
+   "starts empty",
+   false
+  ],
+  [
+   "sorted, right positions",
+   false
+  ],
+  [
+   "older first on a tie",
+   false
+  ],
+  [
+   "full table",
+   false
+  ],
+  [
+   "name of 15 and of 40",
+   false
+  ],
+  [
+   "zero and negative scores",
+   false
+  ],
+  [
+   "save and load, spaces in names",
+   false
+  ],
+  [
+   "save and load a full table",
+   false
+  ],
+  [
+   "missing file empties the table",
+   false
+  ],
+  [
+   "cannot save",
+   false
+  ],
+  [
+   "broken files",
+   false
+  ],
+  [
+   "no leaks",
+   false
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   false
+  ]
+ ],
+ "final": ""
+}

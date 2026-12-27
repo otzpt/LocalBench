@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 5,
+ "tokens": 4044,
+ "peak_context": 7730,
+ "compacted": 0,
+ "wall": 151,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. `strlist.h` criado (header-only, C99+, todas as funcoes `static inline`, por isso podes inclui-lo em varios `.c` sem problemas de ligacao). `main.c` nao foi tocado. Compilei um teste com `-Wall -Wextra` e correu limpo (o `count=0` na primeira linha do teste foi so ordem de avaliacao dos argumentos do meu `printf` de teste, nao bug da lib).\n\n## Funcoes\n\n| Funcao | O que faz | Devolve |\n|---|---|---|\n| `void sl_init(StrList *l)` | inicializa/reinicia a lista | — |\n| `int sl_add(StrList *l, const char *s)` | guarda **copia** de `s` no fim | `1` ok, `0` se `l`/`s` for NULL ou malloc falhou |\n| `const char *sl_get(const StrList *l, size_t i)` | string no indice `i` | a string, ou `NULL` se `i` nao existe |\n| `int sl_remove(StrList *l, size_t i)` | remove `i`, mantém ordem dos outros | `1` ou `0` |\n| `long sl_find(const StrList *l, const char *s)` | indice da 1a ocorrencia de `s` (strcmp) | indice, ou `-1` |\n| `size_t sl_count(const StrList *l)` | nr de elementos | — |\n| `void sl_free(StrList *l)` | liberta tudo e resta a lista | — |\n\n## Exemplo de uso\n\n```c\n#include <stdio.h>\n#include \"strlist.h\"\n\nint main(void) {\n    StrList l;\n    sl_init(&l);\n\n    sl_add(&l, \"abc\");\n    sl_add(&l, \"xyz\");\n    sl_add(&l, \"def\");          /* l tem 3 elementos */\n\n    printf(\"%s\\n\", sl_get(&l, 1));        /* xyz */\n    printf(\"%ld\\n\", sl_find(&l, \"abc\")); /* 0 */\n    sl_remove(&l, 0);                      /* fica: xyz, def */\n\n    printf(\"%zu\\n\", sl_count(&l));         /* 2 */\n\n    sl_free(&l);   /* lista pronta a usar de novo; podes até chamar sl_init outra vez */\n    return 0;\n}\n```\n\nNotas:\n- `sl_get` devolve apontamento interno: nao bebas o `free` dessa string, e deixa de ser valido se removesse/limpasses a lista.\n- `sl_free` e seguro chama-lo duas vezes (deixa `count=0`, `items=NULL`).\n- Compila com: `gcc -std=c99 -Wall main.c` (o header so precisa de `stdlib.h` e `string.h`)."
+}

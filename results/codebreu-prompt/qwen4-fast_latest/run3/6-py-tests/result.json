@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 20338,
+ "peak_context": 24790,
+ "compacted": 0,
+ "wall": 414,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `/work/test_slots.py` com 44 testes — todos passam (`python3 -m unittest test_slots`). `slots.py` não foi tocado.\n\nCobertura para apanhar regressões não óbvias:\n\n**`parse_duration`**\n- Fronteira da regra \"minutos < 60 só depois de horas\": `'1h59m'` passa, `'1h60m'`/`'0h60m'` falham, mas `'60m'` (sem horas) é válido — fixa a assimetria documentada.\n- Rejeição de junk: vazio, espaços, maiúsculas (`'1H30M'`), ordem errada (`'30m30h'`), número sem unidade (`'1h30'`), newlines, sinais.\n- Zeros (`'0h0m'`), leading zeros, valores grandes.\n\n**`merge`**\n- Tocar vs sobrepor vs contenção vs duplicados — incluindo a fronteira `<=` vs `<` (touching tem de fundir).\n- Entrada não mutada, resultado independente da entrada, idempotência, coordenadas negativas, intervalos de comprimento zero (isolado vs absorvido no limite).\n\n**`free_slots`**\n- Clamping nos dois extremos do dia, busy totalmente fora do dia, dia vazio, busy a cobrir o dia todo.\n- Fronteira `min_length`: gap exatamente igual a `min_length` conta, `min_length-1` não.\n- Independência da ordem do `busy` (testado com todas as permutações), busy de comprimento zero ignorado, input não mutado.\n- Fixa o quirk de `min_length=0` emitir slots de comprimento zero (semântica literal do `>=` do docstring).\n\n**Teste de propriedade** (`TestAgainstReference`): 300 casos determinísticos (seed fixa) com `busy` aleatório, dias aleatórios e `min_length` aleatório, comparados contra duas implementações de referência independentes (reconstrução por conjunto de minutos e varredura minuto a minuto). Qualquer alteração subtil ao algoritmo de merge/clamping/min_length fica apanhada por divergência com a referência.\n\nDuas correções que apanhei aos meus próprios valores esperados ao correr (gap entre `(0,10)` e `(25,50)` e gap final `(58,60)`) — o `slots.py` estava certo, como disseste."
+}

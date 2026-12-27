@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 21,
+ "tokens": 25085,
+ "peak_context": 32875,
+ "compacted": 0,
+ "wall": 273,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Corrigido em `top.c`. Reproduzi cada falha no código original antes de mexer (observado, não inferido):\n\n| Sintoma | Causa | Evidência |\n|---|---|---|\n| \"lixo no nome\" | `strncpy(e->name, name, 16)` não termina com NUL quando o nome tem ≥16 chars | `maior: anao1234567890ab^I (9)` (byte de tab colado) |\n| crash em ficheiros grandes | `best` é ponteiro para dentro do array; `realloc` move o bloco → uso após free | ASan: `heap-use-after-free ... old_top.c:22` com 200k linhas |\n| crash com nomes compridos | `scanf(\"%s\")` ilimitado em `char name[64]` | `*** stack smashing detected ***`, exit 134 |\n| crash com input vazio | `sum / l.len` com `l.len == 0` + `best == NULL` | SIGFPE, exit 136 |\n\nAlterações:\n\n- **NUL garantido**: copia `NAME_MAX_LEN - 1` chars e escreve o terminador à mão.\n- **`best` passa a ser índice** (`size_t best = SIZE_MAX`), nunca ponteiro — sobrevive a qualquer `realloc`.\n- **Leitura de token em `read_token()`**: lê o token inteiro com `fgetc`, guarda até 15 chars e **descarta o excedente**. Sem `%s` ilimitado e sem limite arbitrário de comprimento (um nome de 80 chars já não rebenta nem estraga a linha seguinte).\n- **`realloc` verificado**: falha → mensagem em stderr e exit 1, em vez de NULL deref.\n- **`sum` passa a `long long`**: 3 × 2000000000 já transbordava `int`.\n- **Input vazio / só brancos** → imprime `sem dados` e sai com 0, sem tocar nas outras linhas.\n- **Linha mal formada** (nome sem valor) já não para em silêncio: vai um aviso para stderr.\n\n**Atenção a uma mudança de valores** (não de formato): a média era `sum / (int)l.len`, divisão **inteira** — `a 1 b 2 c 4` dava `media: 2.00`. Agora é `(double)sum / (double)l.len` → `2.33`. Só se nota quando a soma não é divisível; por isso o `pequeno.txt` (60/3) parecia certo.\n\nDuas limitações que deixei estar lá de propósito:\n\n- Nomes com mais de 15 chars são truncados (`NAME_MAX_LEN 16`). Se os ficheiros grandes têm nomes longos e queres o nome completo, tenho de pasar o `name` para armazenamento dinâmico — diz se queres.\n- O parsing continua insensível a quebras de linha (nome e valor podem vir de linhas diferentes), igual ao comportamento original.\n\nValidação: compilação limpa com `-Wall -Wextra -O2` sem avisos; build com `-fsanitize=address,undefined` limpo em todos os casos (pequeno, 200k linhas, nomes de 80 chars, vazio, overflow); teste de desempenho: 1M linhas em 0.063 s. Os ficheiros de teste foram removidos; só ficam `Makefile`, `pequeno.txt`, `top.c` e o binário `top`."
+}

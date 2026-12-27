@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 19,
+ "tokens": 32572,
+ "peak_context": 33204,
+ "compacted": 1,
+ "wall": 343,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. `test_slots.py` criado; `slots.py` intacto.\n\n## O que está coberto (61 testes)\n\n**`parse_duration`**\n- Exemplos da docstring, zeros, números grandes (sem overflow), ausência de limite superior.\n- A regra \"minutos < 60\" só se aplica **depois** das horas: `90m` = 90 é válido, mas `1h60m` e `0h60m` levantam `ValueError`; fronteira `1h59m`.\n- ~35 entradas inválidas: vazio/whitespace, `1h 30m`, `1h30m ` (fullmatch vs match), `1H30M` (case-sensitive), `1h30` , `30m1h`, `1h1h`, `1.5h`, `-1h`, `1h30m45s`.\n- Mensagem de erro não vazia.\n\n**`merge`**\n- Fronteira exata de \"tocam\": `(0,5)+(5,10)` → `[(0,10)]`, mas `(0,5)+(6,10)` ficam separados.\n- Ordem invertida, contenção nos dois sentidos, **`max(end)` quando o intervalo com fim maior vem depois**, duplicates, ordenação, encadeamentos onde cada intervalo só se sobrepõe ao vizinho (aqui falha uma implementação gulosa que não propaga o fim corrente).\n- Intervalos de duração zero, extremos negativos, aceitação de gerador, idempotência.\n- Input não mutado: aceita `[[0,5],[3,8]]` (listas) e devolve tuples sem alterar a entrada.\n- **Propriedade aleatória (400 casos, seed fixa):** a união de minutos preservada; saída ordenada, disjunta e mínima (`merge(merge(x)) == merge(x)`).\n\n**`free_slots`**\n- Recorte nas duas extremidades (`(0,600)`, `(900,2000)`), ocupação totalmente fora do dia, ocupação que preenche o dia inteiro, duração zero não divide o dia, intervalos que se tocam.\n- `min_length` usa `>=` e não `>` (gap de 1 minuto sobrevive; `min_length=2` mantém um gap de exatamente 2 e remove um de 1), incluindo o gap final.\n- Dia invertido/zero devolve `[]`.\n- Input não mutado, gerador, invariante estrutural da saída (ordenada, `start < end`, dentro do dia, sem sobreposição com busy).\n- **Comparação com implementação de referência independente** (varrimento minuto a minuto, escrito sem reusar `merge`/cursor): 700 casos aleatórios com busy não ordenado, sobreposto, contido, cortado nas bordas e de duração zero, mais 200 casos num dia real 8h–18h.\n\n**Casos atuais a fixar** (`TestCurrentBehaviourPins`) — observados a correr, não inferidos:\n- `min_length=0` emite slots degenerados: `free_slots(9, 13, [(9,12)], min_length=0)` → `[(9, 9), (12, 13)]`. Com `min_length=1` não.\n- Intervalos invertidos são **silenciosamente ignorados**: `free_slots(0, 20, [(12,10)])` → `[(0, 20)]` (o dia parece todo livre), e em mistura, `free_slots(0, 20, [(2,8),(10,4)])` → `[(0, 2), (8, 20)]`. O contrato assume `start <= end`; os testes documentam isso em vez de o rejeitar.\n\n## Validação\n\n- `python -m unittest test_slots` → **61 testes, OK**.\n- **Teste de mutação:** quebrei deliberadamente `slots.py` em 15 cópias temporárias (tocar sem juntar, perder o `max` do fim, não ordenar, `>` em vez de `>=`, remover o gap final, remover os `max/min` de recorte, aceitar `>=60` minutos, regex que permite unidade vazia, `re.match` em vez de `fullmatch`, etc.). **Todos os 15 mutantes foram apanhados** — ou seja, os testes não são apenas casos fáceis. O script temporário foi removido; `slots.py` nunca foi alterado.\n\nNota: as mutações \"min_length\" e \"gap final\" só falhavam em alguns testes, o que é o esperado — há fronteiras específicas (`min_length` exatamente igual ao gap, `start == cursor`) cobertas por testes determinísticos."
+}

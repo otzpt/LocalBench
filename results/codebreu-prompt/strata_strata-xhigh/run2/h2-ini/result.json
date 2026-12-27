@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 9632,
+ "peak_context": 15100,
+ "compacted": 0,
+ "wall": 105,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Created `ini.h`. `main.c` untouched.\n\n## Validation (all run in a scratch dir, nothing written to your project)\n\n- `gcc -std=c99` and `-std=c11 -O2`, `-Wall -Wextra -Werror -pedantic` → clean, assertions pass\n- extra `-Wshadow -Wconversion` and `clang -std=c99` → clean\n- a `.c` that includes `ini.h` but calls no function → no unused-function warnings (`static inline` suppresses them)\n- two translation units both including the header → links fine, no duplicate symbols\n- `-fsanitize=address,undefined` run → no leaks, no UB\n\nNeeds C99 or newer (uses `static inline`, `size_t`). Your `gcc` default is fine.\n\n## API\n\n| Function | Behaviour |\n|---|---|\n| `Ini *ini_load(const char *path)` | Reads the file. `NULL` if it can't be opened, or on allocation failure. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Value text, or `def` if the key isn't there. Pointer stays valid until `ini_free`. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Parsed decimal integer (`-3` ok), or `def` if the key is missing, the value is empty, has trailing junk (`12abc`), overflows `int`, or isn't decimal (`0x10`). |\n| `void ini_free(Ini *cfg)` | Frees everything. `NULL`-safe. |\n\nTypes exposed: `Ini` (opaque-ish struct) and `IniEntry`.\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) {\n    fprintf(stderr, \"cannot open file.ini\\n\");\n    return 1;\n}\n\nconst char *host = ini_get(cfg, \"host\", \"localhost\");\nint port        = ini_get_int(cfg, \"port\", 8080);\nint verbose     = ini_get_int(cfg, \"verbose\", 0);\n\nprintf(\"%s:%d\\n\", host, port);\n\nini_free(cfg);\n```\n\nCompile as usual: `gcc main.c -o app` — no `.c` for the library, and `main.c` can include it too.\n\n## Parsing rules implemented\n\n- Blank lines skipped (whitespace-only counts as blank).\n- Comment lines skipped — I treat `#` after leading spaces as a comment too, so `  # note` is ignored as well. Say the word if you want strict \"first character is `#`\" only.\n- Only the **first** `=` splits key/value: `url = http://x?a=1&b=2` keeps `http://x?a=1&b=2`.\n- Spaces/tabs (and `\\r`, so CRLF files work) stripped from both key and value.\n- Values are unbounded — the line buffer grows, so no length cap.\n- Repeated key → last value wins, entry count stays the same.\n- Lines with no `=` or an empty key are silently skipped rather than treated as errors.\n- Lookup is a linear scan; fine for config-sized files."
+}

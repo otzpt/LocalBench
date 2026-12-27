@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 8,
+ "tokens": 9620,
+ "peak_context": 14195,
+ "compacted": 0,
+ "wall": 103,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Pronto. `strlist.h` criado em `/work/strlist.h`; `main.c` intocado.\n\n## Decisões de projeto\n\n- **Header-only**: todas as funções são `static inline`, podes fazer `#include \"strlist.h\"` em quantos `.c` quiseres sem erro de símbolo duplicado na ligação (verificado: 3 ficheiros `.c` → 1 executável).\n- **Cópia própria**: `sl_add` faz `malloc(strlen+1)` + `memcpy`; o `const char *` que passes pode ser um literal ou um buffer que livres logo a seguir.\n- **Propriedade da memória**: os textos pertencem à lista. Nunca bebas o que `sl_get` devolve; quem liberta é a lista, em `sl_free`.\n- **Índices**: `size_t` em `sl_get`/`sl_remove` (0 a `sl_count-1`). `sl_find` devolve `int` porque o \"-1\" é sentinel.\n- **Falha de memória**: se `sl_add` falha, a lista fica inalterada (devolve 0); nada de estado a meio.\n\n## Funções\n\n| Função | Assinatura | Faz |\n|---|---|---|\n| `sl_init` | `void sl_init(StrList *l)` | Zera a lista. Sem malloc, não falha. Serve para reutilizar um `StrList`. |\n| `sl_add` | `int sl_add(StrList *l, const char *text)` | Anexa uma **cópia** ao fim. 1 = ok, 0 = `l`/`text` NULL ou sem memória. |\n| `sl_get` | `char *sl_get(StrList *l, size_t i)` | O texto em `i`, ou `NULL` se `i` não existe. |\n| `sl_remove` | `int sl_remove(StrList *l, size_t i)` | `free` desse texto e `memmove` dos restantes para manter a ordem. 1 ou 0. |\n| `sl_find` | `int sl_find(StrList *l, const char *text)` | Índice da primeira ocorrência (comparação exata, case sensitive), ou -1. |\n| `sl_count` | `size_t sl_count(StrList *l)` | Número de elementos; 0 se `l` for NULL. |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta todos os textos e o buffer, e volta a lista a estado \"pronta a usar\" (`count` 0, `sl_add` volta a funcionar). |\n\nExtra: `sl_grow(StrList *l)` (`int`) — dobra a capacidade. Só a precisas se quiseres pré-reservar; a lista chama-a sozinha. E `SL_START_CAP` (8) é a capacidade inicial.\n\nTodas toleram `l == NULL` (devolvem 0/NULL/-1) em vez de rebentar.\n\n## Uso\n\n```c\n#include \"strlist.h\"\n\nStrList nomes;\nsl_init(&nomes);\n\nif (!sl_add(&nomes, \"ana\"))   { /* sem memoria */ }\nsl_add(&nomes, \"bruno\");\nsl_add(&nomes, \"carla\");\n\nfor (size_t i = 0; i < sl_count(&nomes); i++)\n    printf(\"%zu: %s\\n\", i, sl_get(&nomes, i));\n\nint i = sl_find(&nomes, \"bruno\");   /* 1 */\nif (i >= 0) sl_remove(&nomes, (size_t)i);  /* ana, carla — ordem mantida */\n\nsl_free(&nomes);                    /* lista reutilizavel */\n```\n\n## Validação\n\nCompilado e executado um ficheiro de teste (em diretório temporário, fora do projeto) com asserts sobre: cópias, `NULL` em índices fora do intervalo, remoção no meio e no início, `sl_find` com chave ausente, reutilização após `sl_free`, 1000 elementos (crescimento) e remoção do último.\n\n- `gcc -std=c99|c11|c17 -Wall -Wextra -Werror -pedantic` → limpo, asserts passam.\n- `gcc -fsanitize=address,undefined` → sem leaks nem undefined behaviour.\n- Valgrind não corre nesta máquina (falta `libc6-dbg`/`ld.so` não stripped), por isso a deteção de leaks veio do ASan.\n\nNota: exige C99 ou posterior (por causa de `inline`). Se precisares de C89 puro, digo-te e troco `static inline` por `static` com um `#ifdef __STDC_VERSION__`."
+}

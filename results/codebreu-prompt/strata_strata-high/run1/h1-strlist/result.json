@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 8,
+ "tokens": 5618,
+ "peak_context": 9512,
+ "compacted": 0,
+ "wall": 62,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Criei `strlist.h` (header-only, sem `.c`, sem tocar no `main.c`).\n\n## Decisões de implementação\n\n- Todas as funções são `static inline` → cada `.c` que inclua o header tem a sua cópia, sem erros de símbolos duplicados à ligação.\n- `strdup` evitado de propósito (é POSIX, não C padrão); há um `sl_strdup` interno com `strlen`+`malloc`+`memcpy`.\n- Crescimento por duplicação de capacidade (arranca em 8).\n- Args `NULL` são tolerados: devolvem `0`/`-1`/`NULL` em vez de rebentar.\n\n## Funções\n\n| Função | Assinatura | Comportamento |\n|---|---|---|\n| `sl_init` | `void sl_init(StrList *l)` | Zera a lista. Não faz malloc. |\n| `sl_add` | `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** de `s`. `1` ok, `0` se `s`/`l` é NULL ou falta memória. |\n| `sl_get` | `char *sl_get(StrList *l, size_t i)` | Aponta para a string no índice `i`, ou `NULL` se `i >= sl_count`. |\n| `sl_remove` | `int sl_remove(StrList *l, size_t i)` | Liberta a string e faz `memmove` dos restantes → ordem preservada. `1` ok, `0` se `i` não existe. |\n| `sl_find` | `int sl_find(StrList *l, const char *s)` | Índice da primeira igual (`strcmp`) ou `-1`. |\n| `sl_count` | `size_t sl_count(const StrList *l)` | Número de elementos. |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta tudo e volta ao estado de `sl_init` (reutilizável, e seguro chamá-lo duas vezes). |\n\n## Uso\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");        /* copia, podes free/do-while no teu buffer depois */\nsl_add(&l, \"mundo\");\n\nprintf(\"%zu\\n\", sl_count(&l));      /* 2 */\nprintf(\"%s\\n\", sl_get(&l, 0));      /* ola */\nprintf(\"%d\\n\", sl_find(&l, \"mundo\")); /* 1 */\n\nsl_remove(&l, 0);        /* lista: [\"mundo\"] */\n\nsl_free(&l);\n```\n\nNota: o `char *` devolvido por `sl_get` aponta para dentro da lista — fica inválido depois de `sl_remove`, `sl_free` ou de um `sl_add` que force realloc. Copia o que precisares de manter.\n\n## Validação (OBSERVED)\n\nCompilei um teste em `/tmp` (fora do projeto) com `gcc -std=c99 -Wall -Wextra -Werror -pedantic` e também `-std=c11`:\n\n- 20 adds/get/find/remove → índices, ordem e `count` corretos (ex.: `a,b,c,d,e` → remover `1` duas vezes → `a d e`).\n- Reutilização após `sl_free`, `sl_free` duplo, `sl_free(NULL)`, `sl_add(&l, NULL)`, `sl_find(&l, NULL)` → todos sem crash.\n- Ligação com **dois** `.c` a incluir o header → sem símbolos duplicados.\n- `-fsanitize=address,undefined` → limpo, sem fugas nem out-of-bounds.\n\nO projeto ficou com apenas `main.c` (inalterado) e `strlist.h`.\n\nQueres que eu escreva um exemplo de uso num ficheiro separado, ou um mini test suite no projeto?"
+}

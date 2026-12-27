@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 10,
+ "tokens": 12323,
+ "peak_context": 16484,
+ "compacted": 0,
+ "wall": 134,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done — `ini.h` is ready, `main.c` untouched.\n\n## Functions\n\n| Function | Signature | Behavior |\n|---|---|---|\n| `ini_load` | `Ini *ini_load(const char *path)` | Parses the file. Returns `NULL` if it can't be opened (or on OOM). |\n| `ini_get` | `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Value text, or `def` if the key is absent. Valid until `ini_free(cfg)`. |\n| `ini_get_int` | `int ini_get_int(const Ini *cfg, const char *key, int def)` | Value as base-10 int. `def` if key missing, value isn't a plain number (`\"abc\"`, `\"5x\"`), or it overflows `int`. |\n| `ini_free` | `void ini_free(Ini *cfg)` | Frees everything. Safe with `NULL`. |\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) { /* file missing */ return 1; }\n\nconst char *host = ini_get(cfg, \"host\", \"localhost\");\nint port         = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\n## Parsing rules (as requested)\n\n- Split on the **first** `=`, so values may contain `=`; any length.\n- Whitespace around key and value is ignored (tabs, spaces, CRLF line endings).\n- Blank lines and lines starting with `#` (after leading spaces) are skipped; lines without `=` or with an empty key are also skipped silently.\n- Repeated key → last value wins.\n- `ini_get` returns `const char *` — use `const char *` on your side to avoid a warning.\n\n## Header-only note\n\nEverything is `static inline`, so you can `#include \"ini.h\"` in as many `.c` files as you want — no duplicate-symbol link errors, no warnings for unused functions.\n\n## Validation\n\nCompiled `ini.h` from two separate `.c` files with `gcc -std=c99` and `-std=c11`, both with `-Wall -Wextra -Werror` — clean. Ran a test binary covering: missing file → `NULL`, spaces/tabs around key and value, `=` inside value, duplicate key (last wins), empty value, comments/blank lines, int parsing (valid, negative, non-numeric, missing, overflow → defaults). Also ran under AddressSanitizer + UBSan: no leaks, no UB. Test files were deleted afterward; only `ini.h` and `main.c` remain."
+}

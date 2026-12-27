@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 8,
+ "tokens": 23803,
+ "peak_context": 27983,
+ "compacted": 0,
+ "wall": 237,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Pronto. Criei `test_slots.py` com 50 testes (unittest), todos a passar. `slots.py` não foi tocado.\n\n**Cobertura:**\n\n- **`parse_duration`** — exemplos da docstring, componentes a zero (`\"0h\"`, `\"0h0m\"`), asymetria fixada: `\"90m\"` vale 90 mas `\"1h90m\"` levanta `ValueError`; `\"0h60m\"` também levanta (o check usa a presença do grupo, não o valor — `\"0\"` é truthy); zeros à frente (`\"01h30m\"`); vazio, sem unidades, ordem errada (`\"30m1h\"`), espaços, case (`\"1H30M\"`), `\"1.5h\"`, `\"-1h\"` → todos `ValueError`.\n- **`merge`** — vazio, sobreposição, intervalos que se tocam (`(1,2)+(2,3) → (1,3)`), aninhados, cadeia, input não ordenado, input não mutado, intervalos degenerados `(x,x)` (um minuto de distância **não** se fundem), resultado ordenado em tuplos.\n- **`free_slots`** — busy no meio/início/fim, busy a cobrir o dia inteiro, busy a ultrapassar os limites (clipagem), busy totalmente fora do dia, busy sobreposto/tocando/desordenado, busy degenerado ignorado, `min_length` a filtrar gaps (incluindo o gap final), fronteira inclusiva (`>=`), default `min_length=1` (gap de exatamente 1 minuto), `min_length=0` (incluindo o gap de tamanho zero na fronteira — comportamento atual documentado), dia vazio, input não mutado, e uma verificação de invariantes (resultado ordenado, disjunto, dentro do dia) sobre vários cenários.\n\nUm caso que apanhei ao correr: a minha expectativa para busy não-ordenado sem sobreposição estava errada (eu assumi fusão onde não há sobreposição) — corrigi o teste, não o módulo.\n\nExecutado com `python -m unittest test_slots`: **50 testes, OK**.\n\nSe quiser, posso correr também com cobertura (`coverage run -m unittest test_slots`) para ver se há caminhos não exercitados."
+}

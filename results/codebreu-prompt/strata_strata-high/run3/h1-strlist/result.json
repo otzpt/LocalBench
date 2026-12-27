@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 6,
+ "tokens": 6918,
+ "peak_context": 10856,
+ "compacted": 0,
+ "wall": 71,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `/work/strlist.h` (header-only, com `static inline` para poderes incluir em vários `.c` sem erro de símbolos duplicados). Não toquei no `main.c`. Validei com um teste temporário: compila com `-Wall -Wextra -Werror` e funciona em dois ficheiros `.c` separados.\n\n## Funções\n\n| Função | Assinatura | O que faz |\n|---|---|---|\n| `sl_init` | `int sl_init(StrList *l)` | Prepara a lista. Devolve 1 (0 se `l == NULL`). |\n| `sl_add` | `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** de `s`. Devolve 1 se correu bem, 0 se falhou (`l`/`s` NULL ou falta de memória). Em falha a lista fica intacta. |\n| `sl_get` | `char *sl_get(StrList *l, size_t i)` | Devolve a string na posição `i`, ou `NULL` se `i` não existe. |\n| `sl_remove` | `int sl_remove(StrList *l, size_t i)` | Remove `i` mantendo a ordem das restantes. Devolve 1 ou 0. |\n| `sl_find` | `long sl_find(StrList *l, const char *s)` | Devolve o índice da primeira ocorrência, ou `-1`. |\n| `sl_count` | `size_t sl_count(StrList *l)` | Número de strings (0 se `l == NULL`). |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta tudo e deixa a lista pronta a reutilizar. |\n\n## Como usar\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");        // guarda copia de \"ola\"\nsl_add(&l, \"mundo\");\n\nchar *s = sl_get(&l, 0);  // \"ola\"  (na faças free a isto)\nlong i = sl_find(&l, \"mundo\"); // 1\nsl_count(&l);             // 2\n\nsl_remove(&l, 0);         // remove \"ola\", fica: mundo\nsl_find(&l, \"adeus\");     // -1\n\nsl_free(&l);              // liberta e reutilizável\n```\n\nNotas rápidas:\n- `sl_add` faz `malloc` da cópia, podes alterar/ libertar a string original à vontade.\n- `sl_get` devolve ponteiro interno — lê/usar sem problemas, mas não faças `free` nisso (é o `sl_free` que liberta).\n- Todas as funções toleram `l == NULL` sem rebentar.\n- `sl_remove` só baixa o contador; a capacidade mantém-se (não encolhe a memória)."
+}

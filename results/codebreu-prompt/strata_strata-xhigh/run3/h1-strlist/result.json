@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 10,
+ "tokens": 8989,
+ "peak_context": 13879,
+ "compacted": 0,
+ "wall": 83,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito: `strlist.h` (header-only). `main.c` nao foi tocado.\n\n## Funcoes\n\n```c\nint    sl_init(StrList *l);               /* prepara a lista vazia. 1 ok, 0 falha */\nint    sl_add(StrList *l, const char *s); /* guarda uma copia. 1 ok, 0 se s==NULL ou malloc falha */\nchar  *sl_get(const StrList *l, size_t i);/* string na posicao i, ou NULL se i nao existe */\nint    sl_remove(StrList *l, size_t i);   /* remove e liberta, ordem dos outros mantida. 1/0 */\nint    sl_find(const StrList *l, const char *s); /* indice da 1a ocorrencia, ou -1 */\nsize_t sl_count(const StrList *l);        /* numero de strings */\nvoid   sl_free(StrList *l);               /* liberta tudo e deixa a lista a zeros */\n```\n\n## Uso\n\n```c\n#include \"strlist.h\"\n\nStrList nomes;\nsl_init(&names);\nsl_add(&names, \"ana\");\nsl_add(&names, \"bea\");\n\nif (sl_find(&names, \"bea\") == 1)\n    puts(sl_get(&names, 1));      /* bea */\n\nsl_remove(&names, 0);             /* ficam: bea */\nprintf(\"%zu\\n\", sl_count(&names));/* 1 */\n\nsl_free(&names);                  /* pronto a usar de novo */\n```\n\n## Notas\n\n- Todas `static inline` → podes incluir o header em varios `.c` sem simbolos duplicados na ligacao. Requer C99 ou superior (em C89 o `inline` nao existe).\n- `sl_add` faz `malloc` + `strlen`/`memcpy` proprio (nao usa `strdup`, que e POSIX) — a lista e independente do texto original.\n- Indices sao `size_t`. Se passares um `int` negativo, converte para um valor gigante e o bound check devolve `NULL`/`0`/`-1`, sem crash.\n- `sl_get` devolve ponteiro interno da lista: le, mas nao bebas — ele e libertado por `sl_remove`/`sl_free`.\n- Capacidade comeca em 8 e dobra; `sl_remove` nao encolhe a capacidade.\n- Depois de `sl_free` a lista e valida: podes fazer `sl_init` de novo ou `sl_add` diretamente (aloca a capacidade).\n\n## Validacao\n\nCompilado e executado com um programa de teste (criado em `/tmp` e apagado depois), com **dois** `.c` a incluir o header:\n\n- `gcc -std=c99 -Wall -Wextra -Werror -Wpedantic -O2` → ok\n- `clang -std=c11 -Wall -Wextra -Werror -pedantic` → ok\n- `gcc -std=c11 -fsanitize=address,undefined` → ok, sem fugas nem UB\n\nCasos cobertos: init/lista vazia, 20 add (crescimento), `sl_get` fora do intervalo, `sl_find` presente/ausente/`NULL`, `sl_add(NULL)`, remocao no meio com verificacao da ordem, remocao fora do intervalo, reutilizacao depois de `sl_free` e `sl_init` repetido. `main.c` compila como estava (`puts(\"ola\")`).\n\nQueres que adicione algo como `sl_insert` (inserir numa posicao) ou `sl_clear` (liberta os textos mas mantem a capacidade)?"
+}

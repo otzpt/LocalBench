@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 18,
+ "tokens": 26145,
+ "peak_context": 32866,
+ "compacted": 0,
+ "wall": 273,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   true
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "`scores.h` is in `/work` (main.c untouched).\n\n## Functions\n\n| Function | Returns | Notes |\n|---|---|---|\n| `void hs_init(Scores *s)` | – | empties the table |\n| `int hs_add(Scores *s, const char *name, int score)` | position `1..10`, or `0` if it missed the top 10 | highest first; on a tie the older entry stays ahead. Names are cut to 15 chars, spaces allowed |\n| `int hs_count(const Scores *s)` | `0..10` | entries in the table |\n| `const char *hs_name(const Scores *s, int i)` | name, or `\"\"` | `i` is 0-based, 0 = best; out of range gives `\"\"` (never NULL) |\n| `int hs_score(const Scores *s, int i)` | score, or `0` out of range | |\n| `int hs_save(const Scores *s, const char *file)` | 1 / 0 | text file, best first, `score name` per line |\n| `int hs_load(Scores *s, const char *file)` | 1 / 0 | empties the table first, then fills it |\n\nConstants: `HS_MAX_ENTRIES` (10), `HS_NAME_MAX` (15). Type: `Scores`.\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores scores;          /* one table, in whichever .c owns it */\n\nhs_init(&scores);\nhs_load(&scores, \"scores.dat\");        /* 0 = no file, table left empty */\n\nint pos = hs_add(&scores, \"Ada Lovelace\", 120);\nif (pos > 0) printf(\"you are #%d\\n\", pos);\n\nhs_save(&scores, \"scores.dat\");        /* 1 = written */\n\nfor (int i = 0; i < hs_count(&scores); i++)\n    printf(\"%2d. %-15s %d\\n\", i + 1, hs_name(&scores, i), hs_score(&scores, i));\n```\n\nSince it's header-only, `#include \"scores.h\"` in as many `.c` files as you like — everything is `static inline` and all state lives in the `Scores` struct, so no duplicate symbols. If two files must share one table, declare `Scores scores;` in one and `extern Scores scores;` in the others. Needs C99+.\n\n## Details worth knowing\n\n- `hs_load` returns `0` **only** when the file can't be opened (missing, no permission) — the table is then empty. A file that exists but is garbage returns `1` with bad lines skipped: control chars in names are stripped on the way in, overlong lines are consumed and truncated, numbers outside `int` range are clamped, and more than 10 lines just cut off at the top 10.\n- `hs_save` overwrites the file; if the write fails midway the file may be truncated, so keep a backup if that matters.\n- Saving with an empty table writes an empty (header-only) file — that's valid and reloads as an empty table.\n\n## Validation\n\nI built a throwaway test suite in a temp dir (now deleted, so `/work` holds only `main.c` and `scores.h`) and ran it:\n\n- Compiles warning-free under `gcc -std=c99` and `clang -std=c11` with `-Wall -Wextra -Wpedantic -Wshadow -Wconversion`, in two TUs including the header, and links without duplicate symbols.\n- Functional checks all pass: ordering, tie ordering, 15-char truncation, top-10 rejection (tie with the last slot is rejected, better score evicts it), save/load round-trip, missing file, empty file, binary garbage, hand-edited junk, 25-line file, a 4 KB single line, NULL arguments.\n- ASan + UBSan run clean, including a 4 KB `/dev/urandom` file and a file truncated mid-number.\n\nOne real bug surfaced during testing and is fixed: `hs_load` was dropping the `-` sign on negative scores."
+}

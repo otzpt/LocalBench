@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 8,
+ "tokens": 15878,
+ "peak_context": 21742,
+ "compacted": 0,
+ "wall": 153,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `ini.h` is in the project root; `main.c` untouched.\n\n## Functions\n\n| Function | Signature | Behavior |\n|---|---|---|\n| `ini_load` | `Ini *ini_load(const char *path)` | Loads the file. Returns `NULL` if it can't be opened/read. |\n| `ini_get` | `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Returns the value text, or `def` if the key is missing (also safe if `cfg` is `NULL`). Pointer is owned by `cfg`, valid until `ini_free`. |\n| `ini_get_int` | `int ini_get_int(const Ini *cfg, const char *key, int def)` | Parses an int. Returns `def` if the key is missing, the value isn't a plain integer (`\"abc\"`, `\"5x\"`, `\"\"`), or it overflows `int`. Handles negatives. |\n| `ini_free` | `void ini_free(Ini *cfg)` | Frees everything. `NULL` is safe. |\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"config.ini\");\nif (!cfg) {\n    fprintf(stderr, \"could not open config.ini\\n\");\n    return 1;\n}\n\nconst char *host = ini_get(cfg, \"host\", \"localhost\");\nint port        = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\n## Parsing rules (as implemented)\n\n- Blank lines and lines starting with `#` (leading spaces allowed) are skipped.\n- Spaces around key and value are stripped; CRLF endings handled.\n- Split on the **first** `=`, so values may contain `=` (e.g. `url = http://x?a=b`).\n- Values of any length — the line buffer grows dynamically.\n- Repeated keys: last one wins.\n- Lines with no `=`, or an empty key (`= value`), are ignored.\n- No trailing newline on the last line is fine.\n\n## Multi-`.c` inclusion\n\nEverything is `static inline`, so you can `#include \"ini.h\"` in as many `.c` files as you want — each translation unit gets its own copies, no duplicate-symbol linker errors, and no \"unused function\" warnings.\n\n## Validation\n\nOBSERVED: compiled 3 separate `.c` files that all include `ini.h` with `gcc -std=c99 -Wall -Wextra -Werror -pedantic` (clean, no warnings) and ran a test covering all the rules above (comments, blanks, padding spaces, `=` inside values, 5000-char value, duplicate key, non-numeric/empty/missing int values, negative ints, missing file → `NULL`, CRLF, no trailing newline, NULL-safety). All assertions passed, and the same test passes under AddressSanitizer + UBSan (no leaks or memory errors). Scratch test files were removed afterward."
+}

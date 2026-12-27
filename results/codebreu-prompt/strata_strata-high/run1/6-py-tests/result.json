@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 6,
+ "tokens": 5302,
+ "peak_context": 9293,
+ "compacted": 0,
+ "wall": 60,
+ "passed": 12,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   false
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   false
+  ]
+ ],
+ "final": "Criado `test_slots.py` com 44 testes, todos a passar (`python -m unittest test_slots` — OK, sem alterações ao `slots.py`).\n\nO que os testes apanham se alguém mexer no código:\n\n**`parse_duration`**\n- Casos fronteira: `\"1h60m\"` e `\"1h61m\"` lançam erro, mas `\"60m\"`/`\"90m\"` (só minutos) são válidos — apanha quem mover a verificação do limite de 60 min para antes do `if` ou removê-la.\n- `\"1h0m\"` válido, `\"0h0m\"`/`\"0m\"` = 0 — apanha quem tratar `0` como falsy mal.\n- Strings vazias, `\"h\"`, `\"m\"`, `\"1h2h\"`, `\"1h 30m\"`, `\"1.5h\"`, `\"-1h\"` → `ValueError` (com `subTest` para cada).\n- Valores grandes (`\"24h\"`, `\"23h59m\"`).\n\n**`merge`**\n- Ordenação, sobreposição, **intervals que se tocam** (`end == start` conta como toque), contenção, duplicados, intervalo único, vazio.\n- **Input não mutado** (testa a ordem original após a chamada) — apanha quem trocar `sorted(intervals)` por `intervals.sort()`.\n\n**`free_slots`**\n- Busy fora da janela (antes/depois), busy que excede `day_end` ou começa antes de `day_start` (clipping), intervalo vazio `(x, x)` ignorado, busy a cobrir o dia todo.\n- `min_length`: fronteira exata incluída (`60`), um acima excluído (`61`), `min_length=0`, `min_length` > dia → `[]`, dia de duração zero.\n- Cadeia de intervals sobrepostos `(100,200),(150,300),(250,400)` colapsa num bloco — apanha quem remover o `merge()` e introduzir gaps negativos/falsos.\n- Input não mutado, resultado ordenado e disjunto (invariância verificada explicitamente), busy desordenado.\n\nNota: não testei caso/`IGNORECASE` nem dígitos unicode — comportamento não especificado no docstring, por isso testes aí só dariam ruído."
+}

@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 24,
+ "tokens": 48717,
+ "peak_context": 46579,
+ "compacted": 5,
+ "wall": 2888,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   true
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `scores.h` is in `/work`, header-only, all functions `static inline` so it links cleanly from any number of `.c` files (verified: two TUs, no duplicate symbols, compiles warning-free under `-std=c99/c11 -Wall -Wextra -Werror -pedantic`). `main.c` untouched. All behavior tested with a throwaway harness (now deleted): ordering, tie-stability, 15-char truncation, full-table replacement, save/load round-trip, missing file, garbage file.\n\n## Functions\n\n| Function | Returns | Notes |\n|---|---|---|\n| `hs_init(&s)` | — | clears the table |\n| `hs_add(&s, \"name\", score)` | position `1..10`, or `0` if it didn't make the top 10 | inserts highest-first; on a tie the older entry stays ahead; name truncated to first 15 chars; `NULL` name treated as `\"\"` |\n| `hs_count(&s)` | `0..10` | number of entries stored |\n| `hs_name(&s, i)` | `const char *` or `NULL` | `i` is 0-based |\n| `hs_score(&s, i)` | `int` (0 if out of range) | `i` is 0-based |\n| `hs_save(&s, \"file\")` | `1` ok / `0` failed | one `name score` line per entry, current order |\n| `hs_load(&s, \"file\")` | `1` opened / `0` failed | missing file → table left empty, returns 0; malformed lines are skipped, never crashes; scores clamped to `int` range |\n\nConstants: `HS_MAX_ENTRIES` (10), `HS_NAME_MAX` (15).\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores s;\n\nhs_init(&s);\nhs_load(&s, \"scores.dat\");          /* missing file -> empty table, no crash */\n\nhs_add(&s, \"player one\", 120);      /* -> position 1..10, or 0 */\n\nhs_save(&s, \"scores.dat\");           /* 1 ok / 0 failed */\n\nfor (int i = 0; i < hs_count(&s); i++)\n    printf(\"%d. %s %d\\n\", i + 1, hs_name(&s, i), hs_score(&s, i));\n```\n\nTwo notes on the format:\n- A saved line is `name score`, and the score is whatever follows the **last** space — so names with spaces survive a save/load round-trip (`\"valid name 42\"` reloads as name `\"valid name\"`, score `42`).\n- `hs_load` returns 1 whenever the file opened, even if every line was garbage (count may be 0); it returns 0 only if the file couldn't be opened.\n\nOne thing I noticed but didn't touch: `main.c` is the stub `puts(\"ola\")` — presumably you'll replace it."
+}

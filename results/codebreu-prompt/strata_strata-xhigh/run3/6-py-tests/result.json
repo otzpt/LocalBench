@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 16,
+ "tokens": 29824,
+ "peak_context": 33340,
+ "compacted": 1,
+ "wall": 319,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Confirmado que os comentários dos testes correspondem exatamente ao código de `slots.py` (43 linhas).\n\n## O que foi feito\n\nCriado `test_slots.py` (427 linhas, 56 testes, `unittest`). `slots.py` não foi alterado.\n\n**Estrutura:**\n- `ParseDurationValidTests` / `ParseDurationInvalidTests` / `ParseDurationBoundaryTests` — formato, rejeições e a regra \"minutos < 60 só se houver horas\" (inclui `0h60m` rejeitado, `90m` aceite).\n- `MergeTests` — vazio, um intervalo, ordenação, disjuntos, **tocantes** (`(0,60)+(60,120)` → um), lacuna de 1 minuto, aninhados, mesmo início, duplicados, comprimento zero, e **imutabilidade da entrada** (a implementação faz `sorted()`, não `.sort()`).\n- `FreeSlotsTests` — ocupado antes/depois do dia, ocupado exatamente em `day_start`/`day_end`, ocupado que cobre o dia todo, recorte nas duas pontas, entrada não ordenada, sobreposições, dia vazio, intervalo invertido.\n- `MinLengthTests` — fronteira exata `>=` (gap de 10 com `min_length=10` fica, com 11 sai), lacunas independentes, leading/trailing.\n- `_free_by_minute` + `FreeSlotsAgainstReferenceTests` (todas as subsets de 8 candidatos num dia de 6 minutos) e `FreeSlotsRandomizedTests` (400 casos com semente fixa, comparados com varredura minuto-a-minuto) — uma implementação de referência independente, para que um bug em `free_slots` não se esconda atrás de um bug igual no teste.\n\n**Validação executada:**\n- `python3 -m unittest test_slots` → 56 testes, OK (0.01 s).\n- Verificação por mutação: 15 bugs plausíveis injetados numa cópia de `slots.py` (em `/work/.mutcheck`, removida depois) — `re.match` em vez de `re.fullmatch`, `$` em vez de fullmatch, remover a checagem de string vazia, remover a validação dos 60 minutos, `merge` sem ordenação, `max(end)` → `end`, `<=` → `<`, ordenação no lugar, `>=` → `>` no `min_length` (nos dois ramos), remover recortes, cursor avançado em intervalo vazio, `min_length=0` por defeito. **15/15 apanhados**; baseline OK.\n\nDuas correções minhas durante o trabalho: dois valores esperados estavam mal contados (`min_length=11` e `min_length=21`) — o código estava certo, corrigi os testes.\n\nDois pontos de comportamento que ficaram pinados como \"atual\" e podem merecer decisão tua:\n- `free_slots(..., min_length=0)` emite lacunas de comprimento zero nas margens do dia (comparação `>=`).\n- Intervalos `busy` invertidos (`start > end`) são ignorados silenciosamente, em vez de rejeitados.\n\nSe quiseres, converto isto para `pytest` (com `pytest.mark.parametrize` a simplificar as listas de casos) ou adiciono testes de desempenho para listas longas de `busy`."
+}

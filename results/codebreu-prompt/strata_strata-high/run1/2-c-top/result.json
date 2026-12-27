@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 20,
+ "tokens": 14891,
+ "peak_context": 20165,
+ "compacted": 0,
+ "wall": 160,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Valgrind doesn't work in this environment (platform issue, not the code) — but the program frees every allocation anyway. Done.\n\n## Bugs found and fixed in `top.c`\n\n**Crash / garbage on large files:**\n1. **Dangling pointer** — `best` was a `struct entry *` into `l->items`; every `realloc` that moves the array invalidated it. Now tracks the index (`size_t best`) instead.\n2. **Buffer overflow** — `scanf(\"%s\", name)` with `name[64]` was unbounded; a name longer than 63 chars overflowed the stack. Replaced the whole parse with `getline` + manual tokenizing, so names of any length work.\n3. **Missing NUL** — `strncpy(e->name, name, 16)` left names ≥ 16 chars unterminated → garbage when printed. Names are now `strdup`'d dynamically (also removed the silent 15-char truncation).\n4. **Unchecked `realloc`** — on failure it overwrote `l->items` with NULL and dereferenced it. Now checked, with an error message and `exit(1)`.\n5. **`int` overflow on `sum`** — many large values could overflow; now `long long`.\n\n**Empty input:** previously divided by zero (`sum / l.len` with `len == 0`) and dereferenced `best == NULL`. Now prints exactly `sem dados` and exits 0.\n\n**Output format unchanged:** `linhas: %zu`, `media: %.2f`, `maior: %s (%d)` — verified identical on small and large inputs.\n\n## Validation (all observed)\n\n- `make` with `-Wall -Wextra`: no warnings.\n- `pequeno.txt`: `linhas: 3 / media: 20.00 / maior: ze (30)`, exit 0.\n- Empty stdin: `sem dados`, exit 0.\n- 200 000-line file with names up to 300 chars, negatives, blank/malformed lines: output **byte-identical** to a Python reference computation (`diff` → MATCH).\n- Edge cases: CRLF line endings, no trailing newline, single line, out-of-range value (skipped), all correct.\n\nOne behavior note: malformed lines (missing/non-numeric value) are now skipped instead of stopping the parse — the old code stopped at the first bad token. If you'd rather it stop on malformed input, say so and I'll change it."
+}

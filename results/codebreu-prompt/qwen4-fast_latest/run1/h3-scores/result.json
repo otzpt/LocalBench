@@ -1,0 +1,85 @@
+{
+ "end": "done",
+ "steps": 18,
+ "tokens": 39779,
+ "peak_context": 36116,
+ "compacted": 2,
+ "wall": 937,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   true
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `scores.h` is the only new file; `main.c` untouched. Verified with a throwaway test suite (deleted afterward): ordering, tie-breaking, 15-byte truncation, top-10 cutoff, save/load round-trip, missing file, broken/binary/overflow file, out-of-range accessors — all pass under gcc and clang with `-Wall -Wextra -Werror`, plus ASan/UBSan, and it links cleanly when included from two `.c` files (everything is `static inline`, no globals, no duplicate symbols).\n\n## API\n\n| Function | What it does |\n|---|---|\n| `void hs_init(Scores *s)` | Resets the table to empty. |\n| `int hs_add(Scores *s, const char *name, long long score)` | Inserts highest-first; on a tie the older entry stays ahead. Returns position 1–10, or **0** if it didn't make the top 10 (table full and everything in it was ≥ score). Names with spaces are fine; only the first 15 bytes are kept. |\n| `int hs_count(const Scores *s)` | Current number of entries (0–10). |\n| `const char *hs_name(const Scores *s, int i)` | Name of entry `i` (0-based); `\"\"` if out of range. |\n| `long long hs_score(const Scores *s, int i)` | Score of entry `i`; 0 if out of range. |\n| `int hs_save(const Scores *s, const char *path)` | Writes `name<TAB>score` lines in table order. Returns 1 or 0. |\n| `int hs_load(Scores *s, const char *path)` | Returns 1 or 0. Clears the table first, so a missing/unreadable file leaves it empty. Malformed lines are skipped, not crashed on. |\n\nTypes: `Scores` (the table), `HS_MAX` (10), `HS_NAME_MAX` (15).\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores scores;\n\nhs_init(&scores);\nhs_load(&scores, \"scores.dat\");          /* 0 if no file -> empty table */\n\nint pos = hs_add(&scores, \"Player One\", 120);\nif (pos) printf(\"new high score, place %d\\n\", pos);\n\nhs_save(&scores, \"scores.dat\");          /* call on exit / after a game */\n```\n\nTwo notes:\n\n- **Tie behavior**: an exact tie with an existing entry does *not* make the top 10 when the table is full — the older entry keeps its spot, so `hs_add` returns 0. That's what \"on a tie the older one stays ahead\" implies; if you'd rather ties push the lowest entry out, say so and it's a one-line change.\n- **Names with control characters** (tab, newline) are replaced with spaces on input, so a crafted name can't corrupt the save file format."
+}

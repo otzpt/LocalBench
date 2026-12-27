@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 12,
+ "tokens": 16594,
+ "peak_context": 21825,
+ "compacted": 0,
+ "wall": 182,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Bugs encontrados e corrigidos em `top.c`:\n\n**Causas do crash/lixo nos ficheiros grandes (confirmadas por reprodução):**\n1. **`best` era ponteiro para dentro do array** — cada `realloc` dentro de `push` pode mover o buffer, deixando `best` pendurado. Agora guardo o **índice** (`size_t best`), não o ponteiro.\n2. **`strncpy(e->name, name, NAME_MAX_LEN)` não termina com NUL** quando o nome tem ≥16 chars → `%s` lia memória para lá do campo (lixo). Agora `memcpy` + `e->name[n] = '\\0'` explícito (trunca a 15 chars, como o campo permite).\n3. **`scanf(\"%s ...)` sem largura** → overflow do buffer `name[64]` com nomes longos. Agora `%63s`.\n\n**Outros problemas encontrados:**\n4. **Input vazio**: divisão por zero (`sum / l.len`) → SIGFPE, e `best == NULL` dereferenciado. Reproduzi: o original morre com `Floating point exception` (exit 136). Agora imprime só `sem dados` e sai com 0.\n5. **Média truncada**: `(double)(sum / (int)l.len)` era divisão inteira — `10, 20, 25` dava `18.00` em vez de `18.33`. Agora `(double)sum / (double)l.len`. **Atenção**: isto altera o valor impresso quando a soma não divide exata (o formato `media: %.2f` mantém-se).\n6. **`realloc` não verificada**: falha → escrita em NULL + leak do ponteiro antigo. Agora verificada; em falha imprime erro em stderr e sai com 1.\n7. **Overflow de `sum`**: `int` → `long long`.\n\n**Validação (tudo executado):**\n- Build limpa com `-Wall -Wextra -O2`, sem avisos.\n- Ficheiro de 50 000 linhas com nomes de 20 chars: saída bate com o esperado calculado independentemente em Python (`linhas: 50000`, `media: 500.13`, `maior: xlltjaxostzehaj (1000)` — nome truncado a 15 chars). O original no mesmo ficheiro imprimia lixo no nome.\n- Build com `-fsanitize=address,undefined`: limpo em input pequeno, vazio e grande.\n- `pequeno.txt` → `linhas: 3 / media: 20.00 / maior: ze (30)`, igual ao formato anterior.\n\n**Limitação a saber:** tokens com mais de 63 chars fazem o parse parar em segurança (antes era overflow de stack) — `scanf %s` com buffer fixo não consome tokens arbitrariamente longos. Se precisares de suportar nomes muito longos, o parsing tinha de mudar para `fgets` + buffer dinâmico; diz se queres."
+}

@@ -1,0 +1,77 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 7234,
+ "peak_context": 11015,
+ "compacted": 0,
+ "wall": 158,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `strlist.h` (header-only) e não toquei em `main.c`. Validei com gcc (`-Wall -Wextra -Werror`), gcc em modo `-std=c99 -pedantic`, clang, e um teste com ASan/UBSan que passou sem fugas de memória (o teste temporário já foi apagado).\n\n## Funções\n\nTodas são `static inline`, podes incluir o header em vários `.c` sem símbolos duplicados no linker.\n\n| Função | Assinatura | O que faz |\n|---|---|---|\n| `sl_init` | `void sl_init(StrList *l)` | Inicializa/limpa a lista. Usa sempre antes de tudo. |\n| `sl_add` | `int sl_add(StrList *l, const char *text)` | Guarda uma **cópia** de `text`. Devolve `1` se correu bem, `0` se falhou (`NULL` ou sem memória). |\n| `sl_get` | `const char *sl_get(const StrList *l, size_t i)` | Devolve a string no índice `i`, ou `NULL` se não existe. |\n| `sl_remove` | `int sl_remove(StrList *l, size_t i)` | Tira o elemento de `i` e mantém a ordem dos restantes (`memmove`). Devolve `1` ou `0`. |\n| `sl_find` | `int sl_find(const StrList *l, const char *text)` | Devolve o índice da primeira ocorrência, ou `-1`. |\n| `sl_count` | `size_t sl_count(const StrList *l)` | Número de elementos. |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta tudo e deixa a lista pronta a usar outra vez. |\n\n## Uso\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");            // 1\nsl_add(&l, \"mundo\");          // 1\nsl_add(&l, \"ola\");            // duplicados são permitidos\n\nsl_get(&l, 0);                // \"ola\"\nsl_get(&l, 99);               // NULL\n\nsl_find(&l, \"mundo\");         // 1\nsl_find(&l, \"xyz\");           // -1\n\nsl_remove(&l, 0);             // 1, resto mantém a ordem\nsl_count(&l);                 // 1\n\nsl_free(&l);                  // liberta tudo; sl_init(&l) de novo e reusa\n```\n\nCompilar: `gcc main.c -o app` (o header só precisa de `stdlib.h` e `string.h`, nenhum de vocês os inclui diretamente — já vem do header).\n\nNota: os índices são `size_t`, por isso passar um `-1` de propósito dá `NULL`/`0` (fail-safe). Queres que adicione também um `sl_clear` ou iteração por índice fora do âmbito?"
+}
