@@ -56,6 +56,8 @@ The tasks in this repo, where the model works with tools and hidden tests grade 
 | Qwen4 Q4_K_M on Ollama | 87/87 | 85/87 | 21, 30 | 41 |
 | Qwen4 IQ3_XXS (3-bit) on [Strata](https://github.com/Niko1221/Strata) | 84/87 | 80/87 | 9, 9 | 112 |
 
+The 3-bit model also ran the three `h` tasks (a C string list, an INI parser and a score table, 52 checks): 50/52 in both runs. Every missed check was a compiler warning or a leak, not a wrong result. The Q4 row has not run them in this harness yet.
+
 The 3-bit model on Strata is about 2.7x faster per token and finishes in less than half the time, for a few lost checks. Both fit an 8 GB card with the rest of the model in system RAM. Per-task scores: `python3 localbench.py report`.
 
 ## Where the speed comes from
