@@ -16,9 +16,11 @@ import json
 import os
 import pathlib
 import shutil
+import stat
 import statistics
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 
@@ -30,6 +32,8 @@ MAX_STEPS = 80
 MAX_WALL = 2 * 3600
 TIMEOUT = 90 * 60
 OUT_LIMIT = 12000
+OUT_CAP = 4 << 20  # bytes kept from each of stdout and stderr; the rest is read and dropped
+FILE_CAP = 4 << 20  # largest file the read and edit tools open
 COMPACT_AT = NUM_CTX // 2  # tokens; the other half is room for one long answer
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat"
 OPENAI = os.environ.get("OPENAI_URL", "http://127.0.0.1:8080/v1") + "/chat/completions"
@@ -131,8 +135,24 @@ def sandbox(work, command, timeout=60):
            "timeout", "-k", "2", str(timeout), "bash", "-c", command]
     if shutil.which("systemd-run"):  # memory and process caps; without systemd the sandbox still runs, uncapped
         cmd = ["systemd-run", "--user", "--scope", "-q", "--expand-environment=no", "-p", "MemoryMax=6G", "-p", "TasksMax=512", *cmd]
-    p = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout + 30)
-    return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    bufs = [bytearray(), bytearray()]
+
+    def drain(f, buf):  # keeps reading so the command never blocks, keeps only the first OUT_CAP bytes
+        while chunk := f.read(65536):
+            buf += chunk[:max(0, OUT_CAP - len(buf))]
+
+    readers = [threading.Thread(target=drain, args=(f, b)) for f, b in zip((p.stdout, p.stderr), bufs)]
+    for r in readers:
+        r.start()
+    try:
+        p.wait(timeout + 30)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+    for r in readers:
+        r.join()
+    return p.returncode, bytes(bufs[0] + bufs[1]).decode("utf-8", "replace")
 
 
 def inside(work, path):
@@ -140,6 +160,22 @@ def inside(work, path):
     if not p.is_relative_to(work.resolve()):
         raise ValueError("path is outside the project")
     return p
+
+
+def regular(p):
+    """The read and edit tools run on the host: refuse pipes, devices and huge files the model may have made."""
+    st = os.stat(p)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError("not a regular file")
+    if st.st_size > FILE_CAP:
+        raise ValueError(f"file is larger than {FILE_CAP} bytes")
+    return p
+
+
+def unsafe(folder, names):
+    """copytree ignore list: links and special files the model left. Graders run on the host and write into the copy."""
+    paths = [os.path.join(folder, n) for n in names]
+    return [os.path.basename(q) for q in paths if os.path.islink(q) or not (os.path.isfile(q) or os.path.isdir(q))]
 
 
 def clip(s):
@@ -159,14 +195,16 @@ def call_tool(work, name, a):
         if name == "list_files":
             return "\n".join(files(work)) or "(empty)"
         if name == "read_file":
-            return clip(inside(work, a["path"]).read_text(errors="replace"))
+            return clip(regular(inside(work, a["path"])).read_text(errors="replace"))
         if name == "write_file":
             p = inside(work, a["path"])
+            if p.exists():
+                regular(p)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(a["content"])
             return "ok"
         if name == "edit_file":
-            p = inside(work, a["path"])
+            p = regular(inside(work, a["path"]))
             s = p.read_text()
             n = s.count(a["old_text"])
             if n != 1:
@@ -197,7 +235,7 @@ def grade(task, work, final=""):
     # Graded on a copy, so a hidden test never lands in the saved result.
     with tempfile.TemporaryDirectory() as d:
         copy = pathlib.Path(d) / "w"
-        shutil.copytree(work, copy, symlinks=True)
+        shutil.copytree(work, copy, ignore=unsafe)
         return mod.check(copy, lambda c, t=60: sandbox(copy, c, t), ROOT / "tasks" / task / "repo", final)
 
 
