@@ -1,34 +1,217 @@
 {
  "hardware": "RTX 2080 SUPER 8 GB, Ryzen 5 7600X, 32 GB DDR5 6200, Arch Linux",
  "tests": {
-  "contest": {"name": "Contest problems", "max": 16, "per": "problems solved out of 16, mean of 3 runs",
-              "about": "16 problems from the ToPAS 2025 and 2026 programming contest (Portugal), any language, graded by the official examples plus 12 hidden tests each. Whitespace-only differences count as solved."},
-  "logic": {"name": "Logic in casual chat", "max": 20, "per": "right answers out of 10, two runs",
-            "about": "10 logic questions asked casually in Portuguese, some with a detail changed from the textbook version, graded by hand against an answer key."},
-  "rustfix": {"name": "Real bug fix in Rust", "max": 8, "per": "rubric points out of 4, two runs",
-              "about": "Fix a real bug in a Zed-based editor (a Linux install button that ran Windows package managers). Must compile with cargo, 2 retries with the compiler errors. Then 4 requirements scored 0, 0.5 or 1 by reading and running the code."},
-  "agent": {"name": "LocalBench agent tasks", "max": 174, "per": "hidden checks passed out of 87, two runs",
-            "about": "Tasks 1 to 7 in this repo: the model works with tools, hidden tests grade the folder."}
+  "contest": {
+   "name": "Contest problems",
+   "max": 16,
+   "per": "problems solved out of 16, mean of 3 runs",
+   "about": "16 problems from the ToPAS 2025 and 2026 programming contest (Portugal), any language, graded by the official examples plus 12 hidden tests each. Whitespace-only differences count as solved."
+  },
+  "logic": {
+   "name": "Logic in casual chat",
+   "max": 20,
+   "per": "right answers out of 10, two runs",
+   "about": "10 logic questions asked casually in Portuguese, some with a detail changed from the textbook version, graded by hand against an answer key."
+  },
+  "rustfix": {
+   "name": "Real bug fix in Rust",
+   "max": 8,
+   "per": "rubric points out of 4, two runs",
+   "about": "Fix a real bug in a Zed-based editor (a Linux install button that ran Windows package managers). Must compile with cargo, 2 retries with the compiler errors. Then 4 requirements scored 0, 0.5 or 1 by reading and running the code."
+  },
+  "agent": {
+   "name": "LocalBench agent tasks",
+   "max": 174,
+   "per": "hidden checks passed out of 87, two runs",
+   "about": "Tasks 1 to 7 in this repo: the model works with tools, hidden tests grade the folder."
+  }
  },
- "core": ["contest", "logic", "rustfix"],
+ "core": [
+  "contest",
+  "logic",
+  "rustfix"
+ ],
  "models": [
-  {"name": "qwen4:35b-a3b-q4_K_M", "engine": "Ollama", "tok_s": 57.6, "contest": [13, 13, 13], "logic": 20, "rustfix": 7, "agent": 172,
-   "note": "contest and rustfix ran with a larger token budget (40,000) than the older models (14,000 and 30,000)"},
-  {"name": "gemma4:26b", "engine": "Ollama", "tok_s": 45.3, "contest": [15, 13, 13], "logic": 20, "rustfix": 6.5,
-   "note": "hit the 14,000-token contest cap 6 times out of 48; with 30,000 tokens on those problems it is about 15.0"},
-  {"name": "qwen3.6:35b-a3b-coding", "engine": "Ollama", "tok_s": 46.7, "contest": [12, 14, 12], "logic": 20, "rustfix": 6},
-  {"name": "gpt-oss:20b", "engine": "Ollama", "tok_s": 43.5, "contest": [16, 13, 15], "logic": 19, "rustfix": 3.5},
-  {"name": "laguna-xs-2.1", "engine": "Ollama", "tok_s": 65.5, "contest": [11, 10, 11], "logic": 16, "rustfix": 3},
-  {"name": "nemotron-3.5-lightning", "engine": "Ollama", "tok_s": 27.0, "contest": [10, 12, 10], "logic": 19, "rustfix": 0},
-  {"name": "qwen3-coder:30b", "engine": "Ollama", "tok_s": 44.5, "contest": [10, 10, 9], "logic": 13, "rustfix": 2.5},
-  {"name": "Qwen4-35B-A3B IQ3_XXS (3-bit)", "engine": "Strata", "tok_s": 112, "contest": [13, 13, 12], "agent": 164},
-  {"name": "flint-1.1:40b-a2b-q4_K_M", "engine": "Ollama", "tok_s": 57, "contest": [15, 15, 15]},
-  {"name": "Sage-Evolve-35B Q4_K_M", "engine": "Ollama", "tok_s": 55, "contest": [13, 14, 14]},
-  {"name": "qwen3:14b", "engine": "Ollama", "tok_s": 14.6, "contest": [11, 12, 11]},
-  {"name": "qwen3.5:9b", "engine": "Ollama", "tok_s": 69.2, "contest": [6, 10, 10]},
-  {"name": "glm-4.7-flash", "engine": "Ollama", "tok_s": 45.6, "contest": [7, 9, 9]},
-  {"name": "qwen2.5-coder:14b", "engine": "Ollama", "tok_s": 13.3, "contest": [7, 10, 7]},
-  {"name": "gemma3:12b", "engine": "Ollama", "tok_s": 18.8, "contest": [5, 5, 3]},
-  {"name": "qwen2.5-coder:7b", "engine": "Ollama", "tok_s": 75.8, "contest": [4, 5, 4]}
+  {
+   "name": "qwen4:35b-a3b-q4_K_M",
+   "engine": "Ollama",
+   "tok_s": 57.6,
+   "contest": [
+    13,
+    13,
+    13
+   ],
+   "logic": 20,
+   "rustfix": 7,
+   "agent": 172,
+   "note": "contest and rustfix ran with a larger token budget (40,000) than the older models (14,000 and 30,000)"
+  },
+  {
+   "name": "gemma4:26b",
+   "engine": "Ollama",
+   "tok_s": 45.3,
+   "contest": [
+    15,
+    13,
+    13
+   ],
+   "logic": 20,
+   "rustfix": 6.5,
+   "note": "hit the 14,000-token contest cap 6 times out of 48; with 30,000 tokens on those problems it is about 15.0"
+  },
+  {
+   "name": "qwen3.6:35b-a3b-coding",
+   "engine": "Ollama",
+   "tok_s": 46.7,
+   "contest": [
+    12,
+    14,
+    12
+   ],
+   "logic": 20,
+   "rustfix": 6
+  },
+  {
+   "name": "gpt-oss:20b",
+   "engine": "Ollama",
+   "tok_s": 43.5,
+   "contest": [
+    16,
+    13,
+    15
+   ],
+   "logic": 19,
+   "rustfix": 3.5
+  },
+  {
+   "name": "laguna-xs-2.1",
+   "engine": "Ollama",
+   "tok_s": 65.5,
+   "contest": [
+    11,
+    10,
+    11
+   ],
+   "logic": 16,
+   "rustfix": 3
+  },
+  {
+   "name": "nemotron-3.5-lightning",
+   "engine": "Ollama",
+   "tok_s": 27.0,
+   "contest": [
+    10,
+    12,
+    10
+   ],
+   "logic": 19,
+   "rustfix": 0
+  },
+  {
+   "name": "qwen3-coder:30b",
+   "engine": "Ollama",
+   "tok_s": 44.5,
+   "contest": [
+    10,
+    10,
+    9
+   ],
+   "logic": 13,
+   "rustfix": 2.5
+  },
+  {
+   "name": "Qwen4-35B-A3B IQ3_XXS (3-bit)",
+   "engine": "Strata",
+   "tok_s": 112,
+   "contest": [
+    13,
+    13,
+    12
+   ],
+   "agent": 164,
+   "logic": 20,
+   "rustfix": 7.5,
+   "note": "logic and rustfix ran on 2026-12-27 with the same 40,000-token budget as the Q4 row and were graded by hand with the same rubric"
+  },
+  {
+   "name": "flint-1.1:40b-a2b-q4_K_M",
+   "engine": "Ollama",
+   "tok_s": 57,
+   "contest": [
+    15,
+    15,
+    15
+   ]
+  },
+  {
+   "name": "Sage-Evolve-35B Q4_K_M",
+   "engine": "Ollama",
+   "tok_s": 55,
+   "contest": [
+    13,
+    14,
+    14
+   ]
+  },
+  {
+   "name": "qwen3:14b",
+   "engine": "Ollama",
+   "tok_s": 14.6,
+   "contest": [
+    11,
+    12,
+    11
+   ]
+  },
+  {
+   "name": "qwen3.5:9b",
+   "engine": "Ollama",
+   "tok_s": 69.2,
+   "contest": [
+    6,
+    10,
+    10
+   ]
+  },
+  {
+   "name": "glm-4.7-flash",
+   "engine": "Ollama",
+   "tok_s": 45.6,
+   "contest": [
+    7,
+    9,
+    9
+   ]
+  },
+  {
+   "name": "qwen2.5-coder:14b",
+   "engine": "Ollama",
+   "tok_s": 13.3,
+   "contest": [
+    7,
+    10,
+    7
+   ]
+  },
+  {
+   "name": "gemma3:12b",
+   "engine": "Ollama",
+   "tok_s": 18.8,
+   "contest": [
+    5,
+    5,
+    3
+   ]
+  },
+  {
+   "name": "qwen2.5-coder:7b",
+   "engine": "Ollama",
+   "tok_s": 75.8,
+   "contest": [
+    4,
+    5,
+    4
+   ]
+  }
  ]
 }

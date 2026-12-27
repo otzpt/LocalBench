@@ -8,22 +8,23 @@ You do not need a $5,000 GPU or an AI rig to run a useful model at home. Every r
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="leaderboard/overall-dark.png">
-  <img alt="Overall score per model: qwen4 89.6%, gemma4 88.9%, qwen3.6 84.7%, gpt-oss 76.8%, laguna 61.4%, nemotron 53.9%, qwen3-coder 52.2%" src="leaderboard/overall-light.png">
+  <img alt="Overall score per model: qwen4 3-bit on Strata 91.0%, qwen4 Q4 89.6%, gemma4 88.9%, qwen3.6 84.7%, gpt-oss 76.8%, laguna 61.4%, nemotron 53.9%, qwen3-coder 52.2%" src="leaderboard/overall-light.png">
 </picture>
 
 | # | Model | Overall | Contest problems | Logic in casual chat | Real bug fix in Rust | tok/s |
 |---|---|---|---|---|---|---|
-| 1 | `qwen4:35b-a3b-q4_K_M` | **89.6%** | 81% | 100% | 88% | 57.6 |
-| 2 | `gemma4:26b` | **88.9%** | 85% | 100% | 81% | 45.3 |
-| 3 | `qwen3.6:35b-a3b-coding` | **84.7%** | 79% | 100% | 75% | 46.7 |
-| 4 | `gpt-oss:20b` | **76.8%** | 92% | 95% | 44% | 43.5 |
-| 5 | `laguna-xs-2.1` | **61.4%** | 67% | 80% | 38% | 65.5 |
-| 6 | `nemotron-3.5-lightning` | **53.9%** | 67% | 95% | 0% | 27 |
-| 7 | `qwen3-coder:30b` | **52.2%** | 60% | 65% | 31% | 44.5 |
+| 1 | `Qwen4-35B-A3B IQ3_XXS (3-bit)` | **91.0%** | 79% | 100% | 94% | 112 |
+| 2 | `qwen4:35b-a3b-q4_K_M` | **89.6%** | 81% | 100% | 88% | 57.6 |
+| 3 | `gemma4:26b` | **88.9%** | 85% | 100% | 81% | 45.3 |
+| 4 | `qwen3.6:35b-a3b-coding` | **84.7%** | 79% | 100% | 75% | 46.7 |
+| 5 | `gpt-oss:20b` | **76.8%** | 92% | 95% | 44% | 43.5 |
+| 6 | `laguna-xs-2.1` | **61.4%** | 67% | 80% | 38% | 65.5 |
+| 7 | `nemotron-3.5-lightning` | **53.9%** | 67% | 95% | 0% | 27 |
+| 8 | `qwen3-coder:30b` | **52.2%** | 60% | 65% | 31% | 44.5 |
 
-**Overall** is the mean of the three tests every ranked model took. Models that skipped one are not ranked (see [why](#read-this-before-trusting-a-score)). All ranked models ran on Ollama, at the quant their tag pulls. tok/s is generation speed on this PC, measured in the contest round.
+**Overall** is the mean of the three tests every ranked model took. Models that skipped one are not ranked (see [why](#read-this-before-trusting-a-score)). The 3-bit row ran on Strata; every other ranked model ran on Ollama, at the quant their tag pulls. tok/s is generation speed on this PC, measured in the contest round, except the 3-bit row (median of the agent runs).
 
-The top two are a tie: 0.7 points apart, and qwen4 got a larger token budget on two of the three tests.
+The top three are a tie: 2.1 points cover them, and one contest run alone can move a model by 3 problems (19 points on that test). The two Qwen4 rows also got a larger token budget than the older models on two of the three tests. What the top row does show: the 3-bit file on Strata kept the Q4's quality at about twice the speed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="leaderboard/tests-dark.png">
@@ -38,7 +39,6 @@ These took fewer tests, so they have no overall score.
 |---|---|---|---|---|
 | `flint-1.1:40b-a2b-q4_K_M` | Ollama | 94% | - | 57 |
 | `Sage-Evolve-35B Q4_K_M` | Ollama | 85% | - | 55 |
-| `Qwen4-35B-A3B IQ3_XXS (3-bit)` | Strata | 79% | 94% | 112 |
 | `qwen3:14b` | Ollama | 71% | - | 14.6 |
 | `qwen3.5:9b` | Ollama | 54% | - | 69.2 |
 | `glm-4.7-flash` | Ollama | 52% | - | 45.6 |
@@ -46,7 +46,6 @@ These took fewer tests, so they have no overall score.
 | `gemma3:12b` | Ollama | 27% | - | 18.8 |
 | `qwen2.5-coder:7b` | Ollama | 27% | - | 75.8 |
 
-The 3-bit row's speed comes from the agent runs; the others from the contest round.
 
 ### LocalBench agent tasks
 

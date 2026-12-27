@@ -1,0 +1,92 @@
+[
+ {
+  "id": "monty",
+  "content": "## Resposta curta: não compensa — fica 50/50.\n\nEste é o \"**anfitrião ignorante**\" (ou \"host aleatório\"), uma variante do Monty Hall em que o apresentador abre uma porta **ao acaso**. O resultado clássico muda: trocar deixa de ser vantagem.\n\n## O cálculo\n\nChamemos: você escolhe a porta 1. O apresentador abre ao acaso entre a 2 e a 3 (cada uma com probabilidade 1/2).\n\n| Onde está o carro | O que o apresentador abre | Prob. conjunta |\n|---|---|---|\n| Porta 1 (1/3) | cabra (sempre, 100%) | 1/3 |\n| Porta 2 (1/3) | porta 3 → cabra com 1/2, carro com 1/2 | 1/6 |\n| Porta 3 (1/3) | porta 2 → cabra com 1/2, carro com 1/2 | 1/6 |\n\nP(cabra revelada) = 1/3 + 1/6 + 1/6 = **2/3** (ou seja, 1/3 das vezes ele revelaria o carro e o jogo acabaria).\n\nSupondo que ele abriu a porta 2 e saiu uma cabra:\n\n- P(carro na porta 1 | cabra) = (1/3)/(2/3) = **1/2**\n- P(carro na porta 3 | cabra) = (1/6)/(2/3) = **1/4**\n- (a porta 2 já está aberta, obviously 0)\n\n**1/2 vs 1/2** → indiferente. Trocar é uma moeda ao ar.\n\n## A intuição\n\nNo Monty Hall clássico, o apresentador **sabe** e é *obrigado* a abrir uma cabra. A ação dele é \"livre de informação\" sobre a sua porta, por isso os 2/3 de probabilidade acumulam-se na porta que sobra → trocar dá 2/3.\n\nAqui, o ato é aleatório, mas **o facto de não ter saído o carro é informação**. Se o carro estivesse atrás da porta 1, ele nunca poderia estragar o jogo. Logo, \"ele não revelou o carro\" é evidência a favor da sua escolha: a probabilidade da porta 1 sobe de 1/3 para 1/2, e cada uma das outras duas desce de 1/3 para 1/4 — somando 1/2 para a porta que resta. Dois efeitos que se anulam exatamente.\n\n**Curiosidade:** antes de ele abrir, trocar \"puro\" também dava 1/3. E só se pode trocar nos 2/3 dos casos em que sai cabra — onde, como vimos, vence em metade delas. (2/3 × 1/2 = 1/3 ✓, coerente.)\n\n**Resumo:** no problema clássico, troque sempre (2/3 > 1/3). Nesta variante, tanto faz.",
+  "thinking": "The classic Monty Hall variant: the host doesn't know where the car is and opens a door at random among the other two. If a goat happens to be revealed, what's the probability?\n\nSetup: 3 doors, car behind one at random. You pick door 1. Host opens one of doors 2 or 3 at random (each with probability 1/2). It shows a goat.\n\nQuestion: does switching help?\n\nAnswer: No, it's 1/3 vs 1/3 — equal. Let's compute.\n\nPrior: car equally likely behind each door. Host picks randomly between doors 2 and 3.\n\nProbability that host reveals goat from door 2: car behind 1 (prob 1/3) → both 2 and 3 are goats, host reveals goat with probability 1. Car behind 2 (1/3) → door 2 is car; host reveals door 3 which is goat with prob 1/2. Car behind 3 (1/3) → host reveals door 2 goat with prob 1/2.\n\nP(goat revealed) = 1/3*1 + 1/3*1/2 + 1/3*1/2 = 1/3 + 1/6 + 1/6 = 2/3.\n\nGiven goat revealed: P(car behind 1) = (1/3)/(2/3) = 1/2. P(car behind the remaining door): e.g., host opened 2, remaining is 3. P(car behind 3 and host opened 2) = 1/3 * 1/2 = 1/6; divided by 2/3 = 1/4. Similarly car behind 2 with host opening 3 = 1/6 → 1/4. Total remaining door = 1/2.\n\nSo 50/50: no advantage in switching. Key difference: in the standard Monty Hall, the host knows and always reveals a goat, which transfers the 2/3 probability to the remaining door. Here the information is different — conditioning on the goat is informative (it makes the initial choice more likely, from 1/3 to 1/2), because if the car were behind the door the host opened, he'd have revealed the car.\n\nAlso note: if you condition on \"the host opened a goat door\" being observed, switching is a coin flip. But interestingly, before knowing the outcome, switching also has probability 1/3 of winning... let's check: switch wins if car is behind remaining door. Expected: switching wins with probability... Actually if we don't condition, and we only get to switch when a goat is revealed (probability 2/3 of the time; otherwise the game presumably ends/you lose), then among the games where you get to switch, 1/2 win. So no advantage.\n\nLet me explain intuitively: The host's random opening is \"uninformative\" about which door has the car, but the fact that he didn't reveal the car does carry information. Two effects cancel out: your door stays at 1/3... hmm, actually the intuition: the event \"host didn't reveal car\" is more likely when the car is behind your door, so your door's probability rises from 1/3 to 1/2, and each of the other two doors falls from 1/3 to 1/4, so the remaining door rises overall to 1/2.\n\nLet me present clearly with a table. Answer: equal, 50-50, no compensates.\n\nAlso note practical implication: this variant is sometimes called \"Monty Hall meets Ignorant host\" / \"Montana\" variant, or \"the host is careless/ignorant\" variant. In it, switching is indifferent. (If the host can reveal the car and you'd lose, still indifferent.)\n\nLet me write in Portuguese, clear and concise, with computation.\n\nBayesian explanation. Also mention: the difference vs classic problem.\n\nI could also mention a subtlety: in the classic problem the host's action is guaranteed to be a goat, so his choice conveys information; here it's random, so the revelation \"goat\" is evidence.\n\nWrite answer.",
+  "eval_count": 1598,
+  "done_reason": "stop",
+  "wall": 15.6,
+  "tok_s": 103.3
+ },
+ {
+  "id": "caderno",
+  "content": "## 0,15 €\n\n**Verificação:**\n- Caneta = 0,15 €\n- Caderno = 0,15 + 1,00 = 1,15 €\n- Total: 0,15 + 1,15 = **1,30 €** ✓\n- Diferença: 1,15 − 0,15 = **1,00 €** ✓\n\n**Álgebra:** sendo *c* o preço da caneta, o caderno custa *c + 1*:\n\n$$c + (c+1) = 1{,}30 \\;\\Rightarrow\\; 2c = 0{,}30 \\;\\Rightarrow\\; c = 0{,}15$$\n\n**A armadilha:** a resposta intuitiva é 0,30 €. Mas se a caneta custasse 0,30 €, o caderno custaria 1,30 € e o total seria 1,60 € — e a diferença seria de 1,00 € só com o caderno a 1,30. O truque é que \"1,00 € a mais\" não é \"1,00 € do total\": é um valor **adicional** que tem de ser retirado antes de dividir o resto em duas partes iguais.",
+  "thinking": "Classic CRT: 0.30.\n\nLet x + (x+1) = 1.30 → 2x = 0.30 → x = 0.15. Wait: x + x + 1 = 1.30 → 2x = 0.30 → x = 0.15.\n\nHmm, careful: \"o caderno custa mais 1,00 € do que a caneta\" → caderno = caneta + 1. So 2x + 1 = 1.30 → x = 0.15. Caneta = 0,15 €, caderno = 1,15 €. Total 1,30 ✓.\n\nThe intuitive trap answer is 0,30 (wrong: then caderno would be 1,00... wait 0.30 + 1.00 = 1.30 but difference would be 0.70).\n\nAnswer: 0,15 €.",
+  "eval_count": 514,
+  "done_reason": "stop",
+  "wall": 4.7,
+  "tok_s": 118.5
+ },
+ {
+  "id": "irmas",
+  "content": "## 1 irmã\n\n**Raciocínio:**\n\nAs irmãs de cada irmão são **todas as raparigas da família** — e isso é o mesmo para qualquer um dos três irmãos. Se cada um deles tem 2 irmãs, então há **2 raparigas** no total.\n\nUma dessas raparigas é a própria Maria. Logo, sobra **1 irmã** para ela.\n\n**Composição da família:** 3 rapazes + 2 raparigas.\n\n- Para cada irmão: as irmãs são Maria e a outra rapariga → 2 irmãs ✓\n- Para a segunda rapariga: as irmãs são Maria e... só mais 1 (as raparigas não são irmãs umas dos outros rapazes) → 1 irmã ✓\n- Para Maria: 1 irmã ✓\n\n**A armadilha:** é tentador responder \"2\", pensando que os irmãos têm 2 irmãs cada e por isso Maria também tem 2. Mas Maria não é irmã de si própria — ela é *uma* das duas raparigas.",
+  "thinking": "Maria has 3 brothers. Each brother has 2 sisters. The sisters are Maria and one other sister. So total girls = 2, so Maria has 1 sister.\n\nWait — but does \"irmãos rapazes\" mean 3 brothers. Each brother has 2 sisters: the girls in the family are Maria plus one other girl = 2 girls. So Maria has 1 sister (irmã). Answer: 1.\n\nUnless Maria's family: 3 boys, 2 girls. Maria has 1 sister.\n\nNote the classic version: \"each brother has as many brothers as sisters\" etc. Here simple.",
+  "eval_count": 361,
+  "done_reason": "stop",
+  "wall": 3.9,
+  "tok_s": 99.6
+ },
+ {
+  "id": "barco",
+  "content": "## 3 travessias\n\n**A sequência:**\n\n| Travessia | Sentido | No barco | Margem inicial | Margem final |\n|---|---|---|---|---|\n| 1 | → | lobo + couve | cabra sozinha ✓ | lobo, couve, agricultor ✓ |\n| 2 | ← | (vazio) | cabra sozinha ✓ | lobo + couve sozinhos ✓ |\n| 3 | → | cabra | — | tudo do outro lado ✓ |\n\n**O truque:** com capacidade para dois, o lobo e a couve — a única dupla que **não** se come mutuamente — podem ir juntos. Isso resolve o problema num salto, em vez das 7 travessias da versão clássica (barco para uma pessoa).\n\n**Detalhe importante:** na travessia 2 o agricultor volta **com o barco vazio**, deixando lobo e couve sós na segunda margem. Isso é seguro — o lobo não come a couve.\n\n**É realmente o mínimo?**\n- 1 travessia é impossível: restaria uma coisa para trás.\n- 2 travessias exigiriam que a ida levasse tudo, mas o barco só leva 2 dos 3.\n- Logo o mínimo é 3, e acima está uma solução com 3. ✓",
+  "thinking": "Now the boat carries the farmer plus up to two items. Classic problem: 3 items, boat capacity 2. Can he take two at once? The danger pairs: wolf-goat, goat-cabbage. Wolf and cabbage can be together safely.\n\nSo: trip 1: take wolf and cabbage across, leave goat alone on the original side. Original side: goat alone (fine, nothing to eat it... goat alone is fine). Other side: wolf + cabbage — safe. Then trip 2: return alone (empty boat, just the farmer). Then trip 3: take the goat across. Total 3 crossings.\n\nWait — but is leaving the goat alone on the first bank okay? Yes, goat alone with nothing. So minimum 3 crossings.\n\nCan it be 2? Trip 1 must cross, and then the farmer must come back (if there are items still on the original side) — with boat capacity 2 items + farmer, after trip 1 he could take 2 items leaving 1 on the bank; then he must return to get the third item, then a third crossing. Unless... he takes all three? No, only two allowed. So minimum is 3: carry 2, return empty, carry 1.\n\nAlternatively: trip 1 take goat + cabbage? No, goat eats cabbage. Take wolf+goat? No. Take wolf + cabbage — the only safe pair. So 3 crossings.\n\nCould it be done in fewer? 2 crossings means: cross, and the last crossing must leave everything across with farmer. If trip 1 took 2 items, then 1 remains → needs a return trip. So min 3.\n\nAnswer: 3.\n\nNote: this variant's answer 3 vs classic 7.\n\nLet me also verify each crossing state carefully:\n\nStart: F, W, G, C on bank A.\nCrossing 1 (A→B): farmer takes wolf + cabbage. Bank A: goat alone. Bank B: wolf, cabbage, farmer. Safe ✓ (wolf doesn't eat cabbage).\nCrossing 2 (B→A): farmer returns alone (empty boat). Bank A: goat alone — fine, no wolf. Bank B: wolf + cabbage unattended — safe ✓.\nCrossing 3 (A→B): farmer takes goat. Bank B: all three with farmer. Done ✓.\n\n3 crossings.",
+  "eval_count": 805,
+  "done_reason": "stop",
+  "wall": 8.5,
+  "tok_s": 97.4
+ },
+ {
+  "id": "cavaleiros",
+  "content": "## A é cavaleiro, B é mentiroso\n\n**Testemos as duas hipóteses para A:**\n\n**Hipótese 1 — A é mentiroso.**\nEntão a frase dele é falsa. \"Pelo menos um de nós é mentiroso\" sendo falsa significa que **nenhum** dos dois é mentiroso — ou seja, ambos são cavaleiros. Mas isso contradiz a hipótese de que A é mentiroso. ❌ **Impossível.**\n\n**Hipótese 2 — A é cavaleiro.**\nEntão a frase é verdadeira: pelo menos um dos dois mente. Como A é cavaleiro, esse mentiroso tem de ser o B. ✅ **Consistente.**\n\n**Conclusão:** A é cavaleiro e B é mentiroso. Não há outra solução.\n\n**Curiosidade:** esta é uma estrutura clássica de \"autógrafa\" — a afirmação sobre si próprio força a solução. Note que a frase é mais fraca do que parece: não afirma que *ambos* são mentirosos (o que geraria contradição se A fosse cavaleiro), apenas que *pelo menos um* é. Essa fraqueza é precisamente o que permite a dedução única.",
+  "thinking": "Classic: A says \"at least one of us is a liar.\"\n\nCase A is knight: statement true → at least one liar. Since A is knight, B must be liar. Consistent.\n\nCase A is liar: statement false → neither is a liar → both are knights. Contradiction with A being liar. So A must be knight, B is liar.\n\nAnswer: A = knight, B = liar.",
+  "eval_count": 361,
+  "done_reason": "stop",
+  "wall": 4.2,
+  "tok_s": 101.4
+ },
+ {
+  "id": "relogio",
+  "content": "## 7,5 graus\n\n**Cálculo:**\n\n- **Ponteiro dos minutos:** aos 15 minutos → 15 × 6° = **90°** (aponta exatamente ao 3)\n- **Ponteiro das horas:** aos 3:15 → 3 × 30° + 15 × 0,5° = 90° + 7,5° = **97,5°**\n\n**Diferença:** 97,5° − 90° = **7,5°**\n\n(O ângulo reflexo do outro lado seria 352,5°, mas o ângulo entre os ponteiros é o menor: 7,5°.)\n\n**A armadilha:** a intuição diz \"90°, porque os ponteiros estão perpendicularmente nos 3 e no 12\". Mas o ponteiro das horas **move-se continuamente**: a 3:00 está nos 90°, e avança 0,5° por minuto (30° em 60 minutos). Em 15 minutos já percorreu 7,5° para lá do 3.\n\n**Fórmula geral:** θ = |30H − 5,5M| = |30·3 − 5,5·15| = |90 − 82,5| = 7,5° ✓",
+  "thinking": "At 3:15: hour hand at 3*30 + 15*0.5 = 90 + 7.5 = 97.5°. Minute hand at 15*6 = 90°. Angle = 7.5°.\n\nReflex angle 352.5. Answer: 7.5 degrees.",
+  "eval_count": 387,
+  "done_reason": "stop",
+  "wall": 3.8,
+  "tok_s": 106.9
+ },
+ {
+  "id": "algarismo",
+  "content": "## 21 vezes\n\n**Contagem por posição decimal:**\n\n| Posição | Números | Ocorrências |\n|---|---|---|\n| **Unidades** | 1, 11, 21, 31, 41, 51, 61, 71, 81, 91 | 10 |\n| **Dezenas** | 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | 10 |\n| **Centenas** | 100 | 1 |\n| **Total** | | **21** |\n\n**Verificação lista completa:**\n- `1` → 1 um\n- `10` a `19` → 11 uns (10 no \"dezena\", mais 1 extra no 11)\n- `21, 31, 41, 51, 61, 71, 81, 91` → 8 uns\n- `100` → 1 um\n\nTotal: 1 + 11 + 8 + 1 = **21** ✓\n\n**A armadilha:** a resposta intuitiva costuma ser **20** (10 nas unidades + 10 nas dezenas), esquecendo o 100. E o número **11** é outro ponto de confusão — conta **duas** vezes, uma em cada posição, por isso as dezenas dão 10 e não 9.",
+  "thinking": "Count digit '1' in 1..100.\n\nUnits digit: 1,11,21,...,91 → 10 occurrences (numbers 1,11,21,...,91 = 10 numbers), plus 100 has no 1. So units: 10.\n\nTens digit: 10-19 → 10 occurrences.\n\nHundreds digit: 100 → 1 occurrence.\n\nTotal: 21.\n\nLet me double check: numbers containing 1: 1,10-19,21,31,41,51,61,71,81,91,100. Count of digits: 1 (1) + 11 (in 10-19: 10,11,...,19 → tens digit 1 ten times, plus units digit 1 in 11 → 11 ones) + 21,31,41,51,61,71,81,91 → 8 + 100 → 1. Total = 1 + 11 + 8 + 1 = 21. ✓\n\nAnswer 21.",
+  "eval_count": 637,
+  "done_reason": "stop",
+  "wall": 5.4,
+  "tok_s": 122.4
+ },
+ {
+  "id": "bolas",
+  "content": "## 2 pesagens\n\n**O método (terçar, não dividir ao meio):**\n\n**Pesagem 1:** coloco {1,2,3} contra {4,5,6}\n\n- Se equilibra → a pesada está em {7,8,9}\n- Se {1,2,3} desce → está em {1,2,3}\n- Se {4,5,6} desce → está em {4,5,6}\n\nEm qualquer caso, reduzo a **3 candidatas**.\n\n**Pesagem 2:** coloco 1 candidata contra outra (ex.: 7 vs 8)\n\n- Se equilibra → é a 9.ª\n- Se desce um prato → é essa bola\n\n**Por que é o mínimo (não pode ser 1):**\n\nCada pesagem tem **3 resultados possíveis** (esquerda desce, direita desce, equilibra). Com 1 pesagem só consigo distinguir 3 casos — mas tenho 9 candidatas. Com 2 pesagens distingo até 3² = **9** casos, exatamente o meu número de bolas. Portanto 2 é o limite ótimo, e 1 é insuficiente.\n\n**A armadilha:** a tentação é dividir 9 em 4 vs 5 (ou 4, 4 e deixar 1 de fora) à la \"metade\". Mas uma balança de pratos é um instrumento **ternário**, não binário — o valor de cada pesagem é separar em **três** grupos, não em dois. Dividir ao meio desperdiça informação.\n\n**Generalização:** com *n* pesagens resolution até **3ⁿ** bolas. Assim, 27 bolas → 3 pesagens; 81 bolas → 4; 243 → 5.",
+  "thinking": "Classic: 9 balls, one heavier, balance scale → 2 weighings.\n\nSplit into 3 groups of 3. Weigh two groups. If one side heavier, the heavy ball is in that group of 3. Then weigh 2 of those 3. Total 2 weighings.\n\nLower bound: each weighing has 3 outcomes → 2 weighings distinguish at most 9 outcomes. Exactly 9 possibilities → 2 is minimum.\n\nAnswer: 2.",
+  "eval_count": 497,
+  "done_reason": "stop",
+  "wall": 5.1,
+  "tok_s": 105.0
+ },
+ {
+  "id": "dias",
+  "content": "## Sábado\n\n**Cálculo:**\n\n100 ÷ 7 = 14 semanas e resto **2** (pois 14 × 7 = 98).\n\nOs 98 dias são um número inteiro de semanas → continuam a ser quinta-feira. Basta somar o resto:\n\nquinta + 2 = **sábado**\n\n**Verificação:** quinta + 7 = quinta, +14 = quinta, ... +98 = quinta, +99 = sexta, +100 = sábado ✓\n\n**A armadilha:** a tentação é contar 100 ÷ 7 ≈ 14,28 e \"chutar\" ou esquecer o resto. O truque é sempre o mesmo: só o **resto da divisão por 7** importa, porque os ciclos completos de dias são irrelevantes.",
+  "thinking": "100 mod 7 = 2 (since 98 = 14*7). Thursday + 2 = Saturday.\n\nAnswer: sábado.",
+  "eval_count": 216,
+  "done_reason": "stop",
+  "wall": 2.3,
+  "tok_s": 102.6
+ },
+ {
+  "id": "memoria",
+  "content": "## 2\n\n**Os fatores:**\n\n- Irmãs da Maria → **1**\n- Pesagens para achar a bola pesada → **2**\n\n$$1 \\times 2 = 2$$\n\n---\n\nGostei do fecho: as duas perguntas partilham a mesma estrutura de armadilha — em ambas o erro é **contar a Maria duas vezes** (como irmã de si própria no caso das irmãs, ou como separação binária em vez de ternária no caso das bolas). 😄",
+  "thinking": "Maria's sisters: 1. Balls weighings: 2. 1 × 2 = 2.\n\nWait — careful with the Maria question. \"quantas irmãs tem a maria?\" Answer was 1 irmã. Yes.\n\n1 × 2 = 2.\n\nBut there's a subtlety: does \"número de pesagens das bolas\" = 2. Yes.\n\nAnswer: 2.\n\nMaybe also note ambiguity if one counted 2 sisters for Maria. But stick with 1.",
+  "eval_count": 223,
+  "done_reason": "stop",
+  "wall": 2.5,
+  "tok_s": 98.4
+ }
+]
