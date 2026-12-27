@@ -9,11 +9,12 @@ Every published result in this repo ran on this one desktop. Overclocks are list
 | GPU | MSI GeForce RTX 2080 SUPER, 8 GB GDDR6 (Turing, compute capability 7.5) |
 | CPU | AMD Ryzen 5 7600X, 6 cores / 12 threads, one CCD |
 | RAM | 32 GB DDR5, 2 x 16 GB TEAMGROUP T-Create (rated 6000 MT/s) |
-| Motherboard | MSI X870E GAMING PLUS WIFI, BIOS 1.A63 |
+| Motherboard | MSI MAG X870E GAMING PLUS WIFI, BIOS 1.A63 |
 | CPU cooler | Thermalright Assassin 120, single-tower air |
-| Case | Lian Li O11 Dynamic Mini, 9 x Arctic P12 Pro PST fans, positive pressure |
-| Power supply | MSI MAG 750 W Gold, ATX 3.x |
-| Storage | 2 x Kingston 1 TB NVMe (NV3, NV2). Models load from the same drive as the OS |
+| Case | Lian Li O11 Dynamic Mini V2, 9 x Arctic P12 Pro PST fans, positive pressure |
+| Power supply | MSI MAG A750GL, 750 W, 80 Plus Gold |
+| Storage | Kingston NV2 1 TB NVMe (OS and models), Kingston NV3 1 TB NVMe |
+| Monitor | Philips Evnia 27", curved, 1080p 240 Hz |
 
 ## Overclocks
 
@@ -38,10 +39,9 @@ Read from the LACT config. The memory offset matters most here: a model partly o
 | Mode | Precision Boost Overdrive |
 | Boost override | +200 MHz |
 | Curve Optimizer | -25, all cores |
-| PBO scalar | 2x |
-| PPT / TDC / EDC | 4000 W (no limit) / 205 A / 225 A |
+| PPT / TDC / EDC | limits removed |
 
-Measured with these settings: 30 minutes of Prime95 Small FFTs on 12 threads with 0 errors, 5.13 GHz mean all-core clock, 95.6 °C peak. Zen 4 is built to boost until it reaches about 95 °C, so the peak is expected under this load.
+Measured in October with TDC 205 A / EDC 225 A (raising them further did not change clocks): 30 minutes of Prime95 Small FFTs on 12 threads with 0 errors, 5.13 GHz mean all-core clock, 95.6 °C peak. Zen 4 is built to boost until it reaches about 95 °C, so the peak is expected under this load.
 
 ### RAM (BIOS)
 
@@ -50,10 +50,10 @@ Measured with these settings: 30 minutes of Prime95 Small FFTs on 12 threads wit
 | Speed | 6200 MT/s (from 6000) |
 | Memory controller | UCLK = MCLK, 1:1 (3100 MHz) |
 | Infinity Fabric (FCLK) | 2067 MHz |
-| Timings | the board's tightest preset |
+| Timings | tuned by hand |
 | Voltage | 1.43 V |
 
-The BIOS values were set by the owner and recorded in October 2026; they were not re-read from the BIOS for this file. The GPU values were read from the machine on 2026-12-27.
+The CPU settings, RAM speed and timings are as the owner gave them on 2026-12-27. The RAM controller ratio, FCLK and voltage come from notes taken in October 2026 and were not re-read from the BIOS. The GPU values and drive models were read from the machine on 2026-12-27.
 
 ## Software
 
