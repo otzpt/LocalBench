@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 18,
+ "tokens": 12919,
+ "peak_context": 17867,
+ "compacted": 0,
+ "wall": 343,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "builds",
+   true
+  ],
+  [
+   "no crates",
+   true
+  ],
+  [
+   "plain",
+   true
+  ],
+  [
+   "level",
+   true
+  ],
+  [
+   "since day",
+   true
+  ],
+  [
+   "since minute",
+   true
+  ],
+  [
+   "since second",
+   true
+  ],
+  [
+   "json valid",
+   true
+  ],
+  [
+   "json exact shape",
+   true
+  ],
+  [
+   "combined",
+   true
+  ],
+  [
+   "bad since",
+   true
+  ],
+  [
+   "since no value",
+   true
+  ],
+  [
+   "unknown option",
+   true
+  ]
+ ],
+ "final": "Está feito e testado. Mudanças apenas em `src/main.rs` (sem crates, só std):\n\n**`--since TIMESTAMP`**\n- Aceita os três formatos do README: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM` e `YYYY-MM-DDTHH:MM:SS`; valores mais curtos são completados com zero (`T00:00:00` ou `:00`) e a comparação é `>=` sobre o timestamp normalizado.\n- Valor que não seja só dígitos nos formatos indicados (ou opção sem valor) imprime mensagem em stderr e sai com código 2, igual às opções existentes. Nota: seguindo literalmente o README (\"made of digits\"), um valor todo-dígitos como `2026-13-99` é aceite (validade de calendário não é exigida).\n\n**`--json`**\n- Uma linha por registo: `{\"time\":\"...\",\"level\":\"...\",\"message\":\"...\"}`, keys nessa ordem e sem espaços.\n- O conteúdo é escapado para JSON válido em qualquer mensagem: `\"` e `\\` com barra, e caracteres de controlo (< 0x20) como `\\u00xx` — verifiquei com `python3 json.loads` que todas as linhas de saída são JSON válido.\n\n**Combinações e regressão**\n- As opções combinam em qualquer ordem (`--json --level error --since ...` e permutações dão o mesmo resultado).\n- Testei que `--level`, a saída por omissão, linhas sem três partes ignoradas, e os exits 2 (opção desconhecida / opção sem valor) continuam iguais ao comportamento anterior; também testei stdin vazio e fronteira exata do `--since` (mantém a linha desse instante). `cargo build` e `cargo build --release` compilam sem avisos.\n\nDurante os testes apanhei e corrigi dois bugs meus: aspas duplicadas/faltando no JSON e um separador errado (`-` em vez de `:`) na validação do formato de minuto."
+}

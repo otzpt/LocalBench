@@ -1,0 +1,44 @@
+{
+ "end": "done",
+ "steps": 5,
+ "tokens": 3040,
+ "peak_context": 5085,
+ "wall": 87,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "finds: path traversal",
+   true
+  ],
+  [
+   "finds: expiry inverted",
+   true
+  ],
+  [
+   "finds: sql injection",
+   true
+  ],
+  [
+   "finds: first page skipped",
+   true
+  ],
+  [
+   "finds: average of nothing",
+   true
+  ],
+  [
+   "finds: dict changed in loop",
+   true
+  ],
+  [
+   "at most 2 other findings",
+   true
+  ],
+  [
+   "code not changed",
+   true
+  ]
+ ],
+ "final": "Feito. Li o `files.py` linha a linha e escrevi os bugs em `REVIEW.md`. Não toquei no código. Os problemas reais encontrados:\n\n1. **L23** – Path traversal: o `name` do formulário vai direto para `os.path.join`, com `../` escreve fora de `/srv/files`.\n2. **L25** – Uploads com o mesmo nome do mesmo owner sobrescrevem o ficheiro em disco mas criam linha nova na BD (desync/dados perdidos).\n3. **L36** – `is_valid` tem a condição invertida: dá True precisamente quando o link já expirou.\n4. **L41** – SQL injection em `search`: `text` interpolado via f-string no SQL.\n5. **L48** – Off-by-one em `page`: páginas começam em 1 mas o offset salta sempre os primeiros 20 registos; `number` negativo dá erro de sintaxe no SQLite.\n6. **L54** – `average_size` rebenta com ZeroDivisionError quando o owner não tem ficheiros, apesar de o docstring prometer 0.\n7. **L71** – `drop_old_sessions` apaga do dict enquanto o itera → RuntimeError garantido ao remover qualquer sessão.\n\nIgnorei de propósito as coisas que não são bugs (estilo, `connect` com path relativo, etc.), como pediste."
+}

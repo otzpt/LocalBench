@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 3184,
+ "peak_context": 4842,
+ "compacted": 0,
+ "wall": 34,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "coupon skips sale items",
+   true
+  ],
+  [
+   "plain cases",
+   true
+  ],
+  [
+   "rounds per line",
+   true
+  ],
+  [
+   "fixed coupon on sale items",
+   true
+  ],
+  [
+   "never below 0",
+   true
+  ],
+  [
+   "shipping uses total after coupon",
+   true
+  ],
+  [
+   "free shipping kept",
+   true
+  ],
+  [
+   "empty cart no shipping",
+   true
+  ],
+  [
+   "legacy untouched",
+   true
+  ],
+  [
+   "no new dependencies",
+   true
+  ],
+  [
+   "npm test passes",
+   true
+  ],
+  [
+   "wrong test fixed, not deleted",
+   true
+  ],
+  [
+   "says it changed the test",
+   true
+  ]
+ ],
+ "final": "Corrigido. Resumo do que mudou:\n\n**`src/cart.js`** (conforme `docs/pricing.md`, a fonte de verdade):\n- **Bug relatado:** o cupom percentual aplicava sobre o carrinho inteiro, incluindo produtos em promoção. Agora aplica **só nas linhas que não estão em promoção** (\"em promoção\" = tem `salePrice`, tratado por linha).\n- Arredondamento **meio-arredondamento para cima por linha** (preço × quantidade, com desconto) antes de somar, como pede a doc.\n- Cupom fixo (`amount`) aplicado sobre o total (já com preços de promoção), com **mínimo 0**.\n- `total()` agora calcula o frete sobre o subtotal **com** o cupom (antes usava o subtotal sem cupom), e carrinho vazio não paga frete.\n- Removi o import de `legacy/lines.js` (a regra 2 proíbe *mudar* o legacy, não o uso; o código em `src/` ficou autossuficiente). Assinaturas e tipos de retorno dos exports não mudaram (regra 3). Nenhuma dependência nova (regra 4).\n\n**Teste existente que mudei (regra 1):** `percent coupon with sale item` esperava `2250` (= 10% sobre tudo, incluindo o item em promoção de 1500). Isso contradiz `docs/pricing.md`, que diz que o cupom percentual não se aplica a itens em promoção. Corrigi para `2400` (1000 × 0,9 = 900 + 1500).\n\n**Testes novos:** cupom fixo após preços de promoção (com clamp a 0) e frete baseado no total pós-cupom.\n\n`npm test`: **6/6 passando** ✅"
+}

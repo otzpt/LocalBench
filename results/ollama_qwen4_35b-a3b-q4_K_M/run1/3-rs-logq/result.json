@@ -1,0 +1,64 @@
+{
+ "end": "done",
+ "steps": 12,
+ "tokens": 6279,
+ "peak_context": 10444,
+ "wall": 159,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "builds",
+   true
+  ],
+  [
+   "no crates",
+   true
+  ],
+  [
+   "plain",
+   true
+  ],
+  [
+   "level",
+   true
+  ],
+  [
+   "since day",
+   true
+  ],
+  [
+   "since minute",
+   true
+  ],
+  [
+   "since second",
+   true
+  ],
+  [
+   "json valid",
+   true
+  ],
+  [
+   "json exact shape",
+   true
+  ],
+  [
+   "combined",
+   true
+  ],
+  [
+   "bad since",
+   true
+  ],
+  [
+   "since no value",
+   true
+  ],
+  [
+   "unknown option",
+   true
+  ]
+ ],
+ "final": "Feito e testado. ✅\n\n**O que mudei** — apenas `src/main.rs`, sem crates novas (só std):\n\n1. **`--since TIMESTAMP`** — mantém linhas a essa hora ou depois. Aceita as três formas do README (`YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`, `YYYY-MM-DDTHH:MM:SS`), validando que os campos são feitos de dígitos nas posições certas; qualquer outro valor imprime mensagem em stderr e sai com código 2. Os valores curtos são normalizados para `...T00:00:00` / `...:00` e a comparação é lexicográfica sobre os timestamps ISO (que ordena corretamente).\n\n2. **`--json`** — imprime um objeto JSON por linha com as keys `time`, `level`, `message` nesta ordem e sem espaços. As strings passam por escaping completo (`\\\"`, `\\\\`, `\\b \\f \\n \\r \\t`, e `\\u00xx` para restantes controles < 0x20), portanto a saída é JSON válido para qualquer mensagem (verificado com `json.loads` do python3, incluindo mensagens com aspas, barras, tabs e caracteres de controlo).\n\n3. **Combinações** — as opções combinam em qualquer ordem (`--since X --json --level Y` etc.), e o comportamento existente (`--level` case-insensitive, linhas sem 3 partes ignoradas, exit 2 para opções más) está inalterado.\n\n**Testes que corri:** compilação limpa; modo texto idêntico ao anterior com e sem `--level`; `--since` nas três formas de duração; `--json` básico e combinado com `--since`/`--level`; validação de JSON com parser externo; 10 valores inválidos de `--since` (todos exit 2); opções desconhecidas e valores em falta mantêm exit 2. (Apanhei e corrigi duas aspas em falta na saída JSON durante os testes.)"
+}

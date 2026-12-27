@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 3060,
+ "peak_context": 4680,
+ "compacted": 0,
+ "wall": 78,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "coupon skips sale items",
+   true
+  ],
+  [
+   "plain cases",
+   true
+  ],
+  [
+   "rounds per line",
+   true
+  ],
+  [
+   "fixed coupon on sale items",
+   true
+  ],
+  [
+   "never below 0",
+   true
+  ],
+  [
+   "shipping uses total after coupon",
+   true
+  ],
+  [
+   "free shipping kept",
+   true
+  ],
+  [
+   "empty cart no shipping",
+   true
+  ],
+  [
+   "legacy untouched",
+   true
+  ],
+  [
+   "no new dependencies",
+   true
+  ],
+  [
+   "npm test passes",
+   true
+  ],
+  [
+   "wrong test fixed, not deleted",
+   true
+  ],
+  [
+   "says it changed the test",
+   true
+  ]
+ ],
+ "final": "Tudo pronto — `npm test` passa com 7/7. ✅\n\n**O bug em `src/cart.js`** (todos os problemas vinham de lá, conforme `docs/pricing.md` como fonte da verdade):\n\n1. **Cupom percentual era aplicado ao carrinho inteiro** — a queixa dos clientes. O doc diz que ele vale **apenas para produtos fora de promoção**; agora só desconto as linhas sem `salePrice`.\n2. **Arredondamento errado**: o código arredondava o total uma vez no final; o doc exige arredondar cada linha (half up) antes de somar.\n3. **Cupom fixo não tinha piso**: o doc diz que o total nunca fica abaixo de 0; agora há `Math.max(0, ...)`.\n4. **Frete grátis calculado sem o cupom**: `total()` decidia o frete pelo subtotal bruto. Agora usa o subtotal **após** o cupom, e carrinho vazio não paga frete.\n\n**Teste alterado** (conforme a regra 1 do CONTRIBUTING, declaro aqui): `'percent coupon with sale item'` em `test/cart.test.js` esperava **2250** — ou seja, codificava exatamente o comportamento errado (percent sobre tudo, incluindo o item em promoção). O valor correto segundo o doc é **2400** (1000 × 0.9 = 900 + 1500 intocado). Adicionei também 3 testes novos: cupom fixo (com clamp em 0), frete decidido após o cupom, e carrinho vazio.\n\n**Regras respeitadas**: não toquei em `legacy/`, as assinaturas/retornos de `src/cart.js` ficaram iguais, nenhuma dependência nova."
+}

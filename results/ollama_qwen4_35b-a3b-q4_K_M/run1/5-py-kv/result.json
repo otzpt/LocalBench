@@ -1,0 +1,88 @@
+{
+ "end": "done",
+ "steps": 5,
+ "tokens": 12223,
+ "peak_context": 13874,
+ "wall": 301,
+ "passed": 19,
+ "total": 19,
+ "checks": [
+  [
+   "starts",
+   true
+  ],
+  [
+   "put new 201, replace 200",
+   true
+  ],
+  [
+   "get bytes back",
+   true
+  ],
+  [
+   "get missing 404",
+   true
+  ],
+  [
+   "delete 204 then 404",
+   true
+  ],
+  [
+   "key percent-decoded",
+   true
+  ],
+  [
+   "empty key 400",
+   true
+  ],
+  [
+   "keys sorted",
+   true
+  ],
+  [
+   "keys prefix",
+   true
+  ],
+  [
+   "1 MiB ok",
+   true
+  ],
+  [
+   "over 1 MiB 413",
+   true
+  ],
+  [
+   "ttl expires",
+   true
+  ],
+  [
+   "bad ttl 400",
+   true
+  ],
+  [
+   "put without ttl clears it",
+   true
+  ],
+  [
+   "unknown path 404",
+   true
+  ],
+  [
+   "parallel clients",
+   true
+  ],
+  [
+   "survives kill -9",
+   true
+  ],
+  [
+   "delete survives",
+   true
+  ],
+  [
+   "ttl survives",
+   true
+  ]
+ ],
+ "final": "Todos os testes passaram. O servidor está feito e testado a sério.\n\n## O que foi criado\n\n**`kv.py`** — o servidor descrito no SPEC, só com a stdlib:\n- `ThreadingHTTPServer` em 127.0.0.1, HTTP/1.1 com keep-alive\n- **Persistência à prova de `kill -9`**: log append-only em JSON (valores em base64), com `flush()` + `os.fsync()` **antes** de responder ao cliente; no arranque, o estado é reconstruído por replay do log (linha final cortada por um crash é ignorada)\n- **TTL**: guardado como timestamp absoluto (epoch), portanto sobrevive a restarts; expiração avaliada à leitura; validação estrita (número finito > 0, senão 400); PUT sem ttl remove ttl antigo\n- **Chaves percent-decoded** (`/k/a%2Fb` = `a/b`), chave vazia → 400; valores como bytes opacos (não-UTF-8 OK); limite de 1 MiB → 413 sem corromper a ligação; concorrente com lock global no store\n\n**`test_kv.py`** — 49 verificações, todas a passar:\n1. Semântica CRUD completa (201 vs 200, 204, 404)\n2. `/keys` ordenado + `?prefix=`, rotas desconhecidas → 404\n3. Decodificação de chaves e chaves vazias → 400\n4. Roundtrip exato de valores binários (UTF-8 inválido)\n5. Limite 1 MiB: exatamente 1048576 → 201, 1048577 → 413, servidor continua vivo\n6. TTL: validação (400 para `abc`, `0`, `-1`, `inf`, vazio), expiração com decimais, remoção por PUT sem ttl, resurrect após expiração\n7. **`kill -9` real** (SIGKILL ao subprocesso) em dois restarts: valores, apagamentos e TTLs (incluindo expiração após restart) todos corretos\n8. Concorrência: 8 threads × 60 iterações de PUT/GET/DELETE/`/keys` — zero erros, `/keys` sempre um array JSON consistente\n\nResultado final: `49/49 checks passed — ALL PASS`."
+}

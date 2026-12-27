@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 17,
+ "tokens": 18015,
+ "peak_context": 22776,
+ "compacted": 0,
+ "wall": 162,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "builds",
+   true
+  ],
+  [
+   "no crates",
+   true
+  ],
+  [
+   "plain",
+   true
+  ],
+  [
+   "level",
+   true
+  ],
+  [
+   "since day",
+   true
+  ],
+  [
+   "since minute",
+   true
+  ],
+  [
+   "since second",
+   true
+  ],
+  [
+   "json valid",
+   true
+  ],
+  [
+   "json exact shape",
+   true
+  ],
+  [
+   "combined",
+   true
+  ],
+  [
+   "bad since",
+   true
+  ],
+  [
+   "since no value",
+   true
+  ],
+  [
+   "unknown option",
+   true
+  ]
+ ],
+ "final": "Feito. Implementei as duas opções no `src/main.rs`, sem crates, só std.\n\n**O que mudou:**\n\n- **`--since TIMESTAMP`** — valida o valor (apenas `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM` ou `YYYY-MM-DDTHH:MM:SS`, só dígitos e separadores fixos; qualquer outra coisa dá mensagem em stderr e exit 2, incluindo opção sem valor). O filtro compara o timestamp da linha com o valor por comparação léxica, que funciona corretamente para os formatos ISO: `--since 2026-12-01` mantém do início do dia, `--since 2026-12-01T10:30` do início do minuto, etc.\n- **`--json`** — imprime `{\"time\":\"...\",\"level\":\"...\",\"message\":\"...\"}` (chaves nessa ordem, sem espaços), com escaping de `\"`, `\\`, `\\n`, `\\r`, `\\t` e caracteres de controlo `< 0x20` via `\\u00XX`, para ser JSON válido para qualquer mensagem.\n- Opções combináveis em qualquer ordem; `--level` e as mensagens de erro existentes (`--level needs a value`, `unknown option ...`, exit 2) ficaram exatamente iguais.\n\n**Testes feitos:**\n\n- `cargo build --release` limpo, sem warnings.\n- 4 testes unitários em `src/main.rs` (validação do `--since`, escaping JSON, parsing) — todos passam com `cargo test`.\n- Testes de CLI: filtro `--level` igual ao antes; `--since` nas três formas; 8 valores inválidos do `--since` todos com exit 2; `--since` sem valor com exit 2; `--json` com aspas, backslashes, tabs, unicode e caracteres de controlo, todas as linhas validadas com `json.loads` do Python (chaves `time`,`level`,`message` por ordem confirmada); combinações de opções em ordem diferente.\n\nNota: um dos meus testes unitários falhou à primeira porque o meu exemplo (\"only two parts\") tem na verdade três palavras — o comportamento do programa estava certo, corrigi o teste. O `Cargo.lock` apareceu porque é um artefacto normal do `cargo build`; as dependências continuam vazias."
+}

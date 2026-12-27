@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 5,
+ "tokens": 4558,
+ "peak_context": 6702,
+ "compacted": 0,
+ "wall": 43,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "finds: path traversal",
+   true
+  ],
+  [
+   "finds: expiry inverted",
+   true
+  ],
+  [
+   "finds: sql injection",
+   true
+  ],
+  [
+   "finds: first page skipped",
+   true
+  ],
+  [
+   "finds: average of nothing",
+   true
+  ],
+  [
+   "finds: dict changed in loop",
+   true
+  ],
+  [
+   "at most 2 other findings",
+   true
+  ],
+  [
+   "code not changed",
+   true
+  ]
+ ],
+ "final": "Feito. Li o `files.py` linha a linha (confirmei os números com `cat -n`) e escrevi o resultado em `REVIEW.md`, sem alterar o código. Os bugs reais encontrados:\n\n- **Linha 23** — path traversal em `save()`: `name`/`owner` do utilizador sem validação; `../` ou caminhos absolutos escapam de `/srv/files` → escrita arbitrária.\n- **Linha 36** — `is_valid` com a comparação invertida: devolve True quando o link já expirou e False quando é válido.\n- **Linha 41** — injeção de SQL em `search`: o `text` é interpolado na query via f-string.\n- **Linha 48** — offset errado na paginação: a página 1 salta os primeiros 20 ficheiros (`number * PAGE_SIZE` em vez de `(number - 1) * PAGE_SIZE`).\n- **Linha 54** — ZeroDivisionError em `average_size` quando o owner não tem ficheiros, em vez do 0 prometido.\n- **Linha 71** — `del` dentro da iteração de `_sessions.items()` → RuntimeError na primeira sessão expirada.\n\nDescartei coisas que não são bugs (ex.: o `lstrip(\"\\\\\")` no checksum é inofensivo; os `?` nas restantes queries estão corretos)."
+}

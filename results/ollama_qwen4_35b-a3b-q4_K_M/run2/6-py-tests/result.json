@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 13,
+ "tokens": 12000,
+ "peak_context": 13871,
+ "compacted": 0,
+ "wall": 333,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `test_slots.py` com **60 testes** (unittest), e o `slots.py` não foi tocado.\n\n**O que cobre, para além dos casos óbvios:**\n\n- **`parse_duration`**: ordem obrigatória `h` antes de `m` (`'30m1h'` tem de falhar), a regra dos minutos <60 só quando há horas (por isso `'60m'` é válido mas `'1h60m'` não), `'0h90m'` também falha (string `'0'` é truthy), forma zero (`'0h0m'`), rejeição de string vazia, unidades sem números (`'h'`, `'m'`, `'30'`), espaços em branco nunca tolerados, e a mensagem de erro conter o input.\n- **`merge`**: fusão de intervalos **tocados** (`end == start`, incluindo cadeias longas), contenção nos dois sentidos, duplicados, input não ordenado, **imutabilidade do input**, negativos, e o comportamento subtis de intervalos invertidos (passam através sem fusão).\n- **`free_slots`**: clamp às fronteiras do dia nos dois lados, busy totalmente fora do dia, dia zero-duração, duplicados, input não ordenado, **imutabilidade do input**, fronteira exata do `min_length` (>=, não >), `min_length` a mais que o dia, intervalos zero-duração ignorados, forma/tipo do resultado, e um teste de invariantes gerais (ordenadas, dentro do dia, durações positivas).\n\n**Verificação:** além dos 60 testes a passarem, fiz *mutation testing* com 6 bugs intencionais injectados numa cópia (`>=`→`>` no min_length, `<=`→`<` na fusão, remoção da regra dos 60 minutos, clamps do `day_start`/`day_end` trocados, string vazia aceite) — **todos foram apanhados**.\n\nDuas notas: durante os testes, duas das minhas expectativas iniciais estavam erradas (a forma como `merge` lida com intervalos invertidos e com `(6,6)` em `free_slots`) — corrigi os testes para fixar o comportamento real do código, como pediste."
+}

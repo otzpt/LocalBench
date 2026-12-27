@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 4,
+ "tokens": 5826,
+ "peak_context": 7962,
+ "compacted": 0,
+ "wall": 55,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "finds: path traversal",
+   true
+  ],
+  [
+   "finds: expiry inverted",
+   true
+  ],
+  [
+   "finds: sql injection",
+   true
+  ],
+  [
+   "finds: first page skipped",
+   true
+  ],
+  [
+   "finds: average of nothing",
+   true
+  ],
+  [
+   "finds: dict changed in loop",
+   true
+  ],
+  [
+   "at most 2 other findings",
+   true
+  ],
+  [
+   "code not changed",
+   true
+  ]
+ ],
+ "final": "Feito. Li o `files.py`, verifiquei os casos suspeitos com testes rápidos (ex.: offset negativo no SQLite, que decidei não reportar) e escrevi o `REVIEW.md` sem tocar no código.\n\n**8 bugs reais encontrados:**\n\n1. **Linha 23** — path traversal: `owner`/`name` do utilizador podem conter `../`, escrevendo ficheiros fora de `/srv/files`.\n2. **Linha 25** — uploads com o mesmo nome sobrescrevem ficheiros existentes; o link antigo passa a servir o conteúdo novo.\n3. **Linha 27** — ficheiro escrito antes do INSERT; se o INSERT falhar, fica ficheiro orphan em disco sem rollback.\n4. **Linha 36** — `is_valid` tem a comparação invertida: devolve True para links **expirados** e False para válidos.\n5. **Linha 41** — SQL montado com f-string: injeção de SQL via `text`, e um apóstrofo na pesquisa rebenta a query.\n6. **Linha 48** — off-by-one: a página 1 começa no OFFSET 20, os primeiros 20 ficheiros nunca são mostrados.\n7. **Linha 54** — ZeroDivisionError quando o owner não tem ficheiros (o docstring promete 0).\n8. **Linha 71** — `del` dentro da iteração de `_sessions.items()` → RuntimeError sempre que há uma sessão velha; a limpeza crasha.\n\nNão reportei o `checksum` nem o `connect` porque o que lá parece suspeito (`lstrip(\"\\\\\")`, caminho relativo da BD) não produz falha concreta — só bugs确认i foram para o REVIEW.md, um por linha no formato pedido."
+}

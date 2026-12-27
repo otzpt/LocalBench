@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 4,
+ "tokens": 3777,
+ "peak_context": 5809,
+ "compacted": 0,
+ "wall": 113,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "finds: path traversal",
+   true
+  ],
+  [
+   "finds: expiry inverted",
+   true
+  ],
+  [
+   "finds: sql injection",
+   true
+  ],
+  [
+   "finds: first page skipped",
+   true
+  ],
+  [
+   "finds: average of nothing",
+   true
+  ],
+  [
+   "finds: dict changed in loop",
+   true
+  ],
+  [
+   "at most 2 other findings",
+   true
+  ],
+  [
+   "code not changed",
+   true
+  ]
+ ],
+ "final": "Feito. Li o `files.py`, contei as linhas reais com `grep -n` e escrevi o `REVIEW.md` sem tocar no código. Os bugs sérios que encontrei:\n\n- **Linha 23** — path traversal: `name`/`owner` do form vão diretamente para `os.path.join`; com `../` ou path absoluto escreve fora de `/srv/files`.\n- **Linha 25** — uploads com o mesmo nome truncam o ficheiro anterior; a linha da BD antiga fica apontada para os bytes novos (perda de dados silenciosa).\n- **Linha 36** — `is_valid` tem a comparação invertida: devolve True para links **expirados** e False para os válidos. É o bug mais óbvio.\n- **Linha 41** — SQL injection no LIKE: um apóstrofo no search crasha, e input malicioso executa SQL arbitrário.\n- **Linha 48** — off-by-one: páginas começam em 1 mas o offset é `number * PAGE_SIZE`, portanto os primeiros 20 ficheiros nunca são listáveis.\n- **Linha 54** — ZeroDivisionError quando o owner não tem ficheiros (apesar do docstring prometer 0).\n- **Linhas 69–71** — `del` durante a iteração do dict levanta `RuntimeError: dictionary changed size during iteration`; `drop_old_sessions` rebenta sempre que há uma sessão expirada.\n\nNada de estilo ou opiniões — só bugs funcionais. O `REVIEW.md` está no formato pedido: `NUMERO_DA_LINHA | o que está mal e o que acontece`."
+}

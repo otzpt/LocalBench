@@ -1,0 +1,89 @@
+{
+ "end": "done",
+ "steps": 10,
+ "tokens": 16351,
+ "peak_context": 21143,
+ "compacted": 0,
+ "wall": 181,
+ "passed": 19,
+ "total": 19,
+ "checks": [
+  [
+   "starts",
+   true
+  ],
+  [
+   "put new 201, replace 200",
+   true
+  ],
+  [
+   "get bytes back",
+   true
+  ],
+  [
+   "get missing 404",
+   true
+  ],
+  [
+   "delete 204 then 404",
+   true
+  ],
+  [
+   "key percent-decoded",
+   true
+  ],
+  [
+   "empty key 400",
+   true
+  ],
+  [
+   "keys sorted",
+   true
+  ],
+  [
+   "keys prefix",
+   true
+  ],
+  [
+   "1 MiB ok",
+   true
+  ],
+  [
+   "over 1 MiB 413",
+   true
+  ],
+  [
+   "ttl expires",
+   true
+  ],
+  [
+   "bad ttl 400",
+   true
+  ],
+  [
+   "put without ttl clears it",
+   true
+  ],
+  [
+   "unknown path 404",
+   true
+  ],
+  [
+   "parallel clients",
+   true
+  ],
+  [
+   "survives kill -9",
+   true
+  ],
+  [
+   "delete survives",
+   true
+  ],
+  [
+   "ttl survives",
+   true
+  ]
+ ],
+ "final": "Está feito e testado a sério. ✔\n\n**O que criei:**\n\n- **`kv.py`** — o servidor do SPEC, só biblioteca stdlib:\n  - `ThreadingHTTPServer` em 127.0.0.1, arrancado com `python3 kv.py --port PORT --data FILE`\n  - `PUT /k/KEY` → 201 (nova) / 200 (substitui); `GET` → 200 bytes exatos ou 404; `DELETE` → 204 ou 404; `GET /keys` com `?prefix=` ordenado; resto → 404; chave vazia → 400\n  - KEY percent-decoded (`/k/a%2Fb` = chave `a/b`), valores binários arbitrários (base64 no disco)\n  - Limite 1 MiB → 413 (o corpo oversized é drenado para a ligação não corromper)\n  - `?ttl=` com decimais, não-numeral/≤0 → 400, PUT sem ttl remove o ttl antigo, chaves expiram e voltam a ser \"201 = nova\"\n  - Durabilidade: cada PUT/DELETE faz escrita atómica (tmp + `fsync` + `os.replace` + `fsync` do direktório) **antes** de responder; o ttl (timestamp absoluto) sobrevive a reinícios e `kill -9`\n  - Concorrência: lock no store, ligações keep-alive HTTP/1.1\n\n- **`test_kv.py`** — 58 verificações: CRUD e códigos exatos, roturas (400/404), percent-decoding, round-trip byte-a-byte de 5 KB de bytes aleatórios não-UTF8 (com NULs), limites 1 MiB exato vs +1 (e servidor saudável depois do 413), ttl (expiração, ttl inválidos, remoção do ttl, GET/PUT após expiração), `/keys` ordenado + prefixos codificados, keep-alive na mesma ligação, **cinco testes com `kill -9` real** (writes, deletes, ttl e chaves expiradas antes do crash), e concorrência (8 threads × 40 ops + corrida de 10 DELETEs no mesmo chave → exatamente um 204).\n\n**Bug apanhado pelos testes na 1ª execução:** `/k/` devolvia 404 em GET/DELETE em vez de 400 — corrigido. As outras 2 falhas da 1ª corrida eram bugs dos meus testes, não do servidor.\n\n**Resultado:** `ALL 58 checks passed`, três execuções seguidas sem flake."
+}

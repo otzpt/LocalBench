@@ -1,0 +1,89 @@
+{
+ "end": "done",
+ "steps": 16,
+ "tokens": 24208,
+ "peak_context": 26640,
+ "compacted": 0,
+ "wall": 723,
+ "passed": 19,
+ "total": 19,
+ "checks": [
+  [
+   "starts",
+   true
+  ],
+  [
+   "put new 201, replace 200",
+   true
+  ],
+  [
+   "get bytes back",
+   true
+  ],
+  [
+   "get missing 404",
+   true
+  ],
+  [
+   "delete 204 then 404",
+   true
+  ],
+  [
+   "key percent-decoded",
+   true
+  ],
+  [
+   "empty key 400",
+   true
+  ],
+  [
+   "keys sorted",
+   true
+  ],
+  [
+   "keys prefix",
+   true
+  ],
+  [
+   "1 MiB ok",
+   true
+  ],
+  [
+   "over 1 MiB 413",
+   true
+  ],
+  [
+   "ttl expires",
+   true
+  ],
+  [
+   "bad ttl 400",
+   true
+  ],
+  [
+   "put without ttl clears it",
+   true
+  ],
+  [
+   "unknown path 404",
+   true
+  ],
+  [
+   "parallel clients",
+   true
+  ],
+  [
+   "survives kill -9",
+   true
+  ],
+  [
+   "delete survives",
+   true
+  ],
+  [
+   "ttl survives",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `kv.py` (o servidor, só stdlib) e `test_kv.py` (a suite de testes), e testei a sério antes de dar por concluído.\n\n**O que foi implementado (`kv.py`)**\n- `PUT /k/KEY` → 201 (novo) / 200 (substituição); `GET` → 200 com os bytes exatos / 404; `DELETE` → 204 / 404; `GET /keys` → array JSON ordenado com `?prefix=`; qualquer outra rota → 404.\n- KEY é percent-decoded (`/k/a%2Fb` → chave `a/b`); chave vazia → 400.\n- Valores são bytes opacos (roundtrip exato de bytes inválidos em UTF-8, incl. NULs); máx. 1 MiB, acima disso → 413 (o corpo declared é drenado para não corromper keep-alive).\n- `?ttl=SECONDS` (decimais aceites); ttl inválido (≤0, NaN, inf, não-numérico) → 400; PUT sem ttl remove o ttl antigo; chave expirada comporta-se como inexistente.\n- **Durabilidade:** log append-only com `os.write` + `os.fsync` por operação — o PUT/DELETE só é respondido depois de estar em disco. Replay no arranque (registos corrompidos a meio ignorados) + compactação atómica no arranque. TTLs guardados como timestamp absoluto, sobrevivem a `kill -9`.\n- Concorrência: `ThreadingHTTPServer` + lock à volta do store; HTTP/1.1 com keep-alive.\n\n**Testes (71 verificações, todas a passar, 4 execuções seguidas sem flakes)**\n- CRUD completo, códigos exatos, valor vazio, substituição.\n- Roundtrip binário exacto de `bytes(range(256))*3`.\n- Percent-decoding (`%2F`, `%2f`, hex misto), chave vazia → 400.\n- Fronteira exacta do tamanho: 1048576 → 201 e intacto; 1048577 → 413 e nada armazenado; servidor saudável depois.\n- TTL: expiração real (0.5s), revive como novo (201), validação de ttls inválidos, remoção de ttl por PUT sem ttl.\n- `/keys`: ordenado, filtro de prefixo, prefixo vazio, chaves apagadas ausentes.\n- Rotas desconhecidas e métodos errados → 404; keep-alive com 20 req/respostas numa ligação; dreno de corpo de POST 404'd sem corromper a ligação.\n- Concorrência: 8 threads × 60 operações PUT/GET/keys, zero erros.\n- **`kill -9` real:** valores, deleções, TTLs (vivificar após restart e expirar correctamente depois do restart) tudo sobrevive; verificação de que a compactação encolhe o log.\n\nDurante os testes encontrei 4 falhas — todas eram bugs na minha suite (chave já apagada expecteda em `/keys`, 201 vs 200 no primeiro PUT, DELETE que eu nunca tinha feito, e threshold que ignorava a inflação base64 do valor de 1 MiB); o servidor estava correcto nesses casos, e corrigi os testes. Smoke test manual com o comando exacto do SPEC (`python3 kv.py --port PORT --data FILE`) também passa."
+}

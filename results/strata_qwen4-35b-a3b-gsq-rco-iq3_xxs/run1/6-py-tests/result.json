@@ -1,0 +1,69 @@
+{
+ "end": "done",
+ "steps": 6,
+ "tokens": 6817,
+ "peak_context": 9822,
+ "compacted": 0,
+ "wall": 65,
+ "passed": 13,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   false
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Feito. Criei `test_slots.py` com 50 testes em `unittest` — não toquei no `slots.py`. Todos passam.\n\n**O que os testes apanham:**\n\n- **`parse_duration`** — além dos casos básicos: `0h`/`0m`/`0h0m` válidos, rejeição de `1h60m` (o clássico off-by-one `>= 60` vs `> 60`), string vazia, `h`/`m` sozinhos, ordem invertida (`1m1h`), sufixo em falta (`1h30`), espaços, sinais, decimais, maiúsculas (`1H30M`), lixo — e confirmação de que o erro é sempre `ValueError`, não `TypeError`.\n\n- **`merge`** — lista vazia, intervalo único, saída ordenada, sobreposição, **contenção** `(0,100),(10,20)` (implementation ingênua dá errado aqui), intervalos que se tocam fundem, gap de 1 minuto **não** funde (off-by-one no `<=`), duplicados, que a lista de entrada **não é mutada**, que o resultado é uma lista nova, aceita iteradores (generator), e intervalo de duração zero isolado.\n\n- **`free_slots`** — dia inteiro livre/ocupado, ocupado a começar antes do dia e a terminar depois (clipping nos dois lados), ocupado que envolve o dia com folga, ocupado de duração zero, `min_length` nos três casos de fronteira (excluindo gap curto, **incluindo** gap exatamente igual, excluindo um minuto a menos — off-by-one no `>=`), busy tocado `(0,30),(30,60)` que não deixa \"gap\" fantasma, busy não ordenado, não mutação da entrada, exemplo realista de dia de trabalho com almoço e reunião, e filtro de `min_length` aplicado independentemente a cada gap.\n\nNota: em três testes os meus valores esperados iniciais tinham erros de contas meus — corrigi os testes, o `slots.py` estava mesmo certo. Para correr: `python -m unittest test_slots`."
+}

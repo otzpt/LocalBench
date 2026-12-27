@@ -1,0 +1,1 @@
+o relatorio mensal dá totais errados nos meses em que há reembolsos (valores negativos no csv). os testes passam todos por isso n apanham isto. descobre porquê, corrige, e mete um teste novo que apanhe o problema

@@ -1,0 +1,68 @@
+{
+ "end": "done",
+ "steps": 12,
+ "tokens": 10612,
+ "peak_context": 12714,
+ "wall": 266,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Todos os 41 testes passam. ✅\n\n**Criei `test_slots.py`** (não toquei em `slots.py`) com estes grupos de testes, pensados para apanhar regressões subtis:\n\n**`parse_duration`**\n- Exemplos documentados, zeros, leading zeros, valores grandes.\n- Fixa o comportamento assimétrico proposital: `'1h60m'` falha mas `'60m'`/`'90m'` são válidos — se alguém \"corrigir\" isso, o teste apanha.\n- ~20 entradas inválidas via `subTest`: string vazia, `'h'`/`'m'` sozinhos, ordem invertida (`'30m1h'`), espaços, maiúsculas, número sem unidade (`'90'`), unidades repetidas, sinal.\n\n**`merge`**\n- Vazio, intervalo único, entrada não ordenada (output tem de sair ordenado), sobreposição, **intervalos que se tocam** (`end == start` funde vs `start == end+1` não funde), contenção, duplicados, fusão em cascata, negativos, intervalo de comprimento zero.\n- Verifica que a lista de entrada **não é mutada** (incluindo a ordem original).\n\n**`free_slots`**\n- Fronteiras de `min_length`: gap exatamente igual é incluído, um a menos é excluído; aplica-se igualmente ao último gap (trailing).\n- Clamping de busy que se estende para lá do dia; busy totalmente fora do dia ignorado; busy a cobrir o dia inteiro; dia vazio; intervalo busy de comprimento zero.\n- Ordem da entrada `busy` não afeta o resultado.\n- **Oracle de força bruta com dados aleatórios (300 casos, seed fixa)**: compara o resultado com o modelo minuto-a-minuto — os free slots têm de ser exatamente as runs de minutos livres de comprimento ≥ `min_length`. É este teste que apanha bugs de fronteira tipo off-by-one que os testes manuais não apanham (e de facto apanhou dois bugs no meu próprio oracle primeiro, o que valida a estratégia).\n- Propriedades extra: gaps ordenados e disjuntos, dentro do dia, invariância face a shuffle.\n\nTestado com `python -m unittest test_slots` — 41/41 OK."
+}

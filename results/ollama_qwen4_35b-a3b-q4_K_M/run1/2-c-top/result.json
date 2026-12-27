@@ -1,0 +1,60 @@
+{
+ "end": "done",
+ "steps": 12,
+ "tokens": 5618,
+ "peak_context": 7945,
+ "wall": 161,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Encontrei e corrigi 5 problemas no `top.c`:\n\n**Os que causavam o crash/lixo com ficheiros grandes:**\n1. **`best` pendurado (dangling pointer)** — guardava um ponteiro para dentro do array do `realloc`; quando o array era realocado (ficheiros grandes), o ponteiro ficava inválido → crash ou lixo. Agora guarda um **índice** (`best_idx`).\n2. **`strncpy` sem terminador** — com nomes ≥16 chars, `name` ficava sem `\\0` → lixo no nome. Agora copia `NAME_MAX_LEN-1` bytes e termina explicitamente (e aumentei `NAME_MAX_LEN` para 64 para caber mais).\n3. **Overflow de buffer no `%s`** — um token mais longo que 64 chars corrompia a stack (outro crash). Agora uso `%63s` e descarto o resto de tokens longos em vez de abortar, portanto essas linhas contam-se corretamente (o nome é truncado).\n\n**Outros bugs:**\n4. **Input vazio** — divisão por zero + dereferência de `best == NULL`. Agora mostra `sem dados` e sai com 0, como pedido.\n5. **Média errada** — `sum / (int)l.len` fazia divisão inteira antes de converter para `double` (ex.: `10 15` dava `12.00` em vez de `12.50`). Agora converte antes de dividir, e o `sum` passou a `long long` para não estourar em ficheiros grandes. Também verifiquei o resultado do `realloc`.\n\n**Testado:** compilei com `-Wall -Wextra` (sem warnings) e com ASan+UBSan (limpo); ficheiro de 200k linhas (antes parava às 4 linhas e agora conta 200000 corretamente), nomes muito longos, média fracionária, nome com exatamente o tamanho-limite, input vazio (`sem dados`, exit 0) e o `pequeno.txt` original — o formato do output não mudou."
+}

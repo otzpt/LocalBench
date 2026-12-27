@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 6131,
+ "peak_context": 7951,
+ "compacted": 0,
+ "wall": 57,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "builds",
+   true
+  ],
+  [
+   "no crates",
+   true
+  ],
+  [
+   "plain",
+   true
+  ],
+  [
+   "level",
+   true
+  ],
+  [
+   "since day",
+   true
+  ],
+  [
+   "since minute",
+   true
+  ],
+  [
+   "since second",
+   true
+  ],
+  [
+   "json valid",
+   true
+  ],
+  [
+   "json exact shape",
+   true
+  ],
+  [
+   "combined",
+   true
+  ],
+  [
+   "bad since",
+   true
+  ],
+  [
+   "since no value",
+   true
+  ],
+  [
+   "unknown option",
+   true
+  ]
+ ],
+ "final": "Feito. Alterações:\n\n**`src/main.rs`**\n- `--since TIMESTAMP`: filtra linhas com timestamp igual ou posterior. Valida o formato `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM` ou `YYYY-MM-DDTHH:MM:SS` (só dígitos nos sítios certos); valor inválido → mensagem em stderr e exit 2, tal como as outras opções más. A comparação é lexicográfica, que é cronológica nestes formatos fixos.\n- `--json`: imprime `{\"time\":\"...\",\"level\":\"...\",\"message\":\"...\"}` por linha, sem espaços, com escape completo de `\"`, `\\`, tabulador e restantes caracteres de controlo (< 0x20 → `\\u00xx`), para output válido JSON com qualquer mensagem.\n- As opções combinam em qualquer ordem. O comportamento existente (`--level`, saltar linhas mal formadas, exit 2) está inalterado. Sem crates, só `std`.\n\n**`tests/cli.rs`** (novo): 13 testes de integração cobrindo o comportamento antigo (nível, passthrough, exit 2), `--since` nas três precisões, valores inválidos, escape JSON (aspas, barra, tab, controlos) e combinação de opções.\n\nTestado: `cargo build` sem avisos, `cargo test` → 13/13 passados, mais um smoke test manual com output real."
+}

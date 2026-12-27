@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 2881,
+ "peak_context": 5483,
+ "compacted": 0,
+ "wall": 27,
+ "passed": 7,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   false
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "Calma — o relatório está certo! Eu é que me enganei na conta: há uma linha de 60,00 em 15 de Janeiro que tinha esquecido.\n\n- **Janeiro:** 45,90 + 60,00 − 12,50 = **93,40** ✓\n- **Fevereiro:** 1.020,10 − 0,75 = **1.019,35** ✓\n\nAntes da correção, os totais saíam 94,40 e 1.020,85 (o −12,50 contava como −11,50 e o −0,75 como +0,75), o que é exatamente o sintoma que descreveste.\n\n## Resumo\n\n**Causa:** em `ledger/money.py`, `parse_amount` só aplicava o sinal à parte inteira:\n- `\"-12,50\"` → `-12*100 + 50` = `-1150` em vez de `-1250`\n- `\"-0,75\"` → `0 + 75` = `+75`, invertendo até o sinal\n\nPor isso os reembolsos ficavam errados nos meses em que existiam. Os testes não apanharam porque `test_parse` e `test_monthly` só usavam valores positivos.\n\n**Correção:** `parse_amount` agora extrai o sinal antes do parsing e multiplica o valor total (inteiro + centavos) por ele.\n\n**Testes novos em `tests/test_ledger.py`:**\n- `test_parse_negative` — cobre `\"-12,50\"` → `-1250`, `\"-0,75\"` → `-75` (o caso do sinal invertido) e `\"-1.020,10\"` → `-102010`\n- `test_monthly_with_refunds` — totais mensais com reembolsos, reproduzindo o cenário do CSV de exemplo\n\n**Verificado:** os 5 testes passam e `python3 -m ledger monthly exemplo.csv` dá agora os totais corretos (93,40 e 1.019,35)."
+}

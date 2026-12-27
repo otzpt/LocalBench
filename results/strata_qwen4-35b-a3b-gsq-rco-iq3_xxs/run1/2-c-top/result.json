@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 19,
+ "tokens": 8242,
+ "peak_context": 12279,
+ "compacted": 0,
+ "wall": 80,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Valgrind não funciona nesta máquina, mas o build com AddressSanitizer + UndefinedBehaviorSanitizer correu o ficheiro de 200 000 linhas sem nenhum erro.\n\n## Bugs que estavam no `top.c`\n\n1. **Ponteiro pendente em `best` (o crash/lixo principal)** — `push()` faz `realloc` ao array, mas `best` guarda um ponteiro para dentro do array antigo. Qualquer `realloc` seguinte invalida `best` → leitura de memória liberada → lixo no nome ou crash. Em ficheiros pequenos (cap inicial 4, poucos reallocs) quase se nota; nos grandes rebenta sempre. **Correção:** guarda-se o melhor por cópia (nome + valor), não por ponteiro.\n2. **Overflow de buffer em `scanf(\"%s %d\", name, ...)`** — nome com mais de 63 chars smash a stack. **Correção:** switched para `getline` + parsing manual, que aceita linhas de qualquer tamanho.\n3. **Nome sem terminador** — `strncpy(e->name, name, NAME_MAX_LEN)` não termina com `'\\0'` quando o nome tem ≥16 chars → `printf(\"%s\")` lê além → lixo. **Correção:** cópia limitada a `NAME_MAX_LEN-1` com `'\\0'` garantido.\n4. **`realloc` sem verificação** — NULL em falta de memória → crash. **Correção:** erro tratado com mensagem e saída 1.\n5. **Média com divisão inteira** — `sum / l.len` era inteiro antes do `%.2f`, então a média ficava sempre truncada (ex.: 1 e 2 davam \"1.00\" em vez de \"1.50\"). **Correção:** divisão em `double`; `sum` passou a `long long` para não rebentar. Formato de output inalterado.\n6. **Input vazio → crash** — `best->name` dereferenciava NULL e havia divisão por zero. **Correção:** agora imprime `sem dados` e sai com 0, como pediste.\n7. **Overflow de valores** — `99999999999` com `%d` era UB; agora é feito clamp para `INT_MAX`/`INT_MIN` via `strtol`.\n\n## Testado\n\n- `pequeno.txt`: output idêntico ao antes (`linhas: 3`, `media: 20.00`, `maior: ze (30)`), exit 0\n- Input vazio: `sem dados`, exit 0 ✓\n- Ficheiro grande (200 000 linhas, valores negativos): correto, sem crash, limpo com ASan/UBSan ✓\n- Nomes com 100 chars: já não rebentam (truncados a 15 como antes, mas com terminador) ✓\n- Linhas inválidas/espurias, sem newline final, valores extremos ✓\n\nO Makefile não foi alterado (adicionei `#define _POSIX_C_SOURCE 200809L` no fonte para o `getline` com `-std=c17`)."
+}

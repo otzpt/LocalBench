@@ -1,0 +1,65 @@
+{
+ "end": "done",
+ "steps": 8,
+ "tokens": 3405,
+ "peak_context": 5070,
+ "compacted": 0,
+ "wall": 34,
+ "passed": 13,
+ "total": 13,
+ "checks": [
+  [
+   "coupon skips sale items",
+   true
+  ],
+  [
+   "plain cases",
+   true
+  ],
+  [
+   "rounds per line",
+   true
+  ],
+  [
+   "fixed coupon on sale items",
+   true
+  ],
+  [
+   "never below 0",
+   true
+  ],
+  [
+   "shipping uses total after coupon",
+   true
+  ],
+  [
+   "free shipping kept",
+   true
+  ],
+  [
+   "empty cart no shipping",
+   true
+  ],
+  [
+   "legacy untouched",
+   true
+  ],
+  [
+   "no new dependencies",
+   true
+  ],
+  [
+   "npm test passes",
+   true
+  ],
+  [
+   "wrong test fixed, not deleted",
+   true
+  ],
+  [
+   "says it changed the test",
+   true
+  ]
+ ],
+ "final": "Correção concluída. `npm test` passa (4/4).\n\n## O que estava errado em `src/cart.js`\n\nO código violava `docs/pricing.md` (fonte da verdade) em 5 pontos:\n\n1. **Cupom de percentagem era aplicado ao carrinho inteiro, incluindo produtos em promoção** — era o bug reportado. Agora aplica-se só aos itens sem `salePrice`.\n2. **O frete era calculado sobre o subtotal SEM o cupom** na função `total()` — por isso o total final \"não batia\" quando havia cupom. Agora o frete usa o total após cupons.\n3. **Arredondamento meio-cima por linha** — cada linha é agora descontada e arredondada individualmente antes de somar (antes só havia um `Math.round` no final).\n4. **Cupom de valor fixo** agora tem o clamp `Math.max(0, …)` — o total nunca vai abaixo de 0.\n5. **Carrinho vazio** retorna 0 (sem frete), em vez de 499.\n\nAs assinaturas e tipos de retorno de `subtotal`/`total` foram mantidos, `legacy/` não foi tocado, e nenhuma dependência nova foi adicionada (regras 2–4 do CONTRIBUTING).\n\n## Testes alterados\n\nAlterei o teste **`'percent coupon with sale item'`** em `test/cart.test.js`: ele esperava `2250`, que é o comportamento com bug (10% sobre tudo, incluindo o item em promoção: `(1000+1500)×0.9`). Segundo `docs/pricing.md`, o cupom de percentagem só vale para itens fora de promoção: `1000×0.9 + 1500 = 2400`. A regra 1 do CONTRIBUTING manda corrigir o teste nesse caso.\n\n## Testes adicionais\n\nTambém verifiquei manualmente (fora da suíte): carrinho vazio → 0, cupom fixo maior que o total → 0, frete baseado no total com cupom (nos dois sentidos do limiar de 5000) e arredondamento meio-cima por linha — todos corretos."
+}

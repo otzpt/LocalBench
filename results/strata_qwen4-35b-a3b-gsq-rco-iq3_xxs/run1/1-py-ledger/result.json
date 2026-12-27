@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 7,
+ "tokens": 3442,
+ "peak_context": 5373,
+ "compacted": 0,
+ "wall": 32,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   true
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "Done. All 6 tests pass, and the report for `exemplo.csv` now gives the correct numbers.\n\n**Cause of the bug** — `ledger/money.py`, function `parse_amount`: the sign was being applied only to the integer part, and the cents were always added as a positive value:\n- `-12,50` → `-1200 + 50 = -1150` (should be `-1250`) — the refund was worth 1 € less than it actually was\n- `-0,75` → `0 + 75 = +75` — since `int(\"-0\") == 0`, the refund turned into a **charge** and the sign was completely lost\n\nThis is why the tests didn't detect it: `test_parse` only used positive values, and `test_monthly` had no negative rows.\n\n**What I changed:**\n1. `ledger/money.py`:\n   - `parse_amount` now separates the sign, strips it, and applies it to the **total** number of cents.\n   - `format_amount` also hardened: `divmod` on negative cents formatted `-75` cents as `-1,25` (wrong); now uses `abs` and re-attaches the sign → `-0,75`.\n2. `tests/test_ledger.py`: new tests\n   - `test_parse_negative` (includes the exact case `-0,75` that loses the sign)\n   - `test_format_negative`\n   - `test_monthly_with_refunds` — end-to-end regression test using the actual values from `exemplo.csv`: with the old code, January would sum to `94,40` instead of `93,40` and February to `1.020,85` instead of `1.019,35`.\n\n**Verified:** `python -m unittest discover tests` (6/6 ok) and `python -m ledger monthly|category exemplo.csv` → `2026-01  93,40`, `2026-02  1.019,35` ✓"
+}

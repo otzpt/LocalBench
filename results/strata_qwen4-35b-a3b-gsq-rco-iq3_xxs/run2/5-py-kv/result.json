@@ -1,0 +1,89 @@
+{
+ "end": "done",
+ "steps": 17,
+ "tokens": 24821,
+ "peak_context": 28612,
+ "compacted": 0,
+ "wall": 275,
+ "passed": 19,
+ "total": 19,
+ "checks": [
+  [
+   "starts",
+   true
+  ],
+  [
+   "put new 201, replace 200",
+   true
+  ],
+  [
+   "get bytes back",
+   true
+  ],
+  [
+   "get missing 404",
+   true
+  ],
+  [
+   "delete 204 then 404",
+   true
+  ],
+  [
+   "key percent-decoded",
+   true
+  ],
+  [
+   "empty key 400",
+   true
+  ],
+  [
+   "keys sorted",
+   true
+  ],
+  [
+   "keys prefix",
+   true
+  ],
+  [
+   "1 MiB ok",
+   true
+  ],
+  [
+   "over 1 MiB 413",
+   true
+  ],
+  [
+   "ttl expires",
+   true
+  ],
+  [
+   "bad ttl 400",
+   true
+  ],
+  [
+   "put without ttl clears it",
+   true
+  ],
+  [
+   "unknown path 404",
+   true
+  ],
+  [
+   "parallel clients",
+   true
+  ],
+  [
+   "survives kill -9",
+   true
+  ],
+  [
+   "delete survives",
+   true
+  ],
+  [
+   "ttl survives",
+   true
+  ]
+ ],
+ "final": "Tudo verde, duas execuções seguidas. Está feito.\n\n## O que foi alterado\n\n**`kv.py`** (novo) — o servidor da spec, só stdlib:\n- `ThreadingHTTPServer` em `127.0.0.1`, com `Store` thread-safe (lock à volta de todas as operações).\n- **Persistência crash-safe**: cada PUT/DELETE é gravado num ficheiro temp com `fsync` + `os.replace` + `fsync` do directório **antes** de responder → sobrevive a `kill -9`. O TTL é guardado como epoch absoluto, por isso sobrevive a reinícios e expira mesmo com o servidor desligado.\n- Roteamento estrito da spec: `PUT/GET/DELETE /k/KEY`, `GET /keys` com `?prefix=`, qualquer outra coisa (incl. `HEAD`, `POST`, `/k`, `/keys/`) → 404.\n- KEY percent-decodado (`/k/a%2Fb` = `a/b`); chave vazia → 400; valores bytes arbitrários; >1 MiB → 413 (o corpo é drenado para a ligação keep-alive não corromper).\n- `ttl`: decimais aceites; não-numérico, ≤0, NaN/inf → 400; PUT sem ttl remove o ttl anterior; chave expirada comporta-se como inexistente (404/404/não listada) e um PUT sobre ela devolve 201.\n\n**`test_kv.py`** (novo) — 63 testes: CRUD e códigos 200/201/204/400/404/413, bytes não-UTF-8 exactos, 1 MiB e 1 MiB+1, percent-encoding, `/keys` ordenado + prefixos, todos os ttl inválidos, matriz de 404 (12 combinações método/caminho), **kill -9** (puts, deletes e ttl absolutos atravessam restart), e concorrência (12 threads × 15 operações com keep-alive, verificação do estado final).\n\n## Bugs apancados pelos testes durante o desenvolvimento\n1. `PUT /k/` e `DELETE /k/` devolviam 404 em vez de 400 (exclusão errada do caminho vazio).\n2. O servidor rebentava se o directório de `--data` não existia → agora é criado no arranque.\n3. Bug do próprio harness de testes (servidores órfãos a segurar portas) → portas efémeras + limpeza em `try/finally`.\n\nTestado: `python3 test_kv.py` → **63 passed, 0 failed** (duas execuções consecutivas), mais um smoke test manual com o comando exato da spec (`python3 kv.py --port … --data …`)."
+}

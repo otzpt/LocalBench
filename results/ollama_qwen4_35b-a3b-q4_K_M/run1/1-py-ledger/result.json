@@ -1,0 +1,44 @@
+{
+ "end": "done",
+ "steps": 9,
+ "tokens": 3197,
+ "peak_context": 4958,
+ "wall": 189,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   true
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "Resolvido. Os totais estavam certos só porque os testes nunca testavam valores negativos.\n\n**A causa (em `ledger/money.py`):**\n- `parse_amount(\"-12,50\")` devolvia **-1150** em vez de -1250: o sinal só era aplicado à parte inteira (`-12*100`) e os cêntimos eram somados com sinal positivo (`+50`).\n- Pior: `parse_amount(\"-0,75\")` devolvia **+75** — um reembolso de 0,75 tornava-se um *cargo* de 0,75, porque `int(\"-0\")*100` é 0.\n- Havia um bug simétrico em `format_amount`: `divmod(-1250, 100)` dá `(-13, 50)`, logo um total negativo era apresentado como `-13,50` em vez de `-12,50`.\n\n**O que corrigi:**\n- `parse_amount`: extrai o sinal primeiro e aplica-o ao valor total (`sign * (inteiro*100 + cêntimos)`), tolerando também `+`.\n- `format_amount`: formata com `abs()` e prepende o `\"-\"` manualmente.\n\n**Testes novos (em `tests/test_ledger.py`):**\n- `test_parse_negative`: `-12,50 → -1250`, `-0,75 → -75`, `-1.234,56 → -123456`\n- `test_format_negative`: o caminho inverso\n- `test_monthly_with_refunds`: teste end-to-end com os dados do `exemplo.csv`, que falhava antes da correção\n\n**Verificação:** os 6 testes passam, e o relatório agora dá `2026-01 93,40` e `2026-02 1.019,35` (antes saíam 94,40 e 1.020,85 — cada reembolso estava a *somar* em vez de subtrair)."
+}

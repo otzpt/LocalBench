@@ -1,0 +1,61 @@
+{
+ "end": "done",
+ "steps": 14,
+ "tokens": 6384,
+ "peak_context": 9696,
+ "compacted": 0,
+ "wall": 173,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Encontrei e corrigi 5 problemas em `top.c`:\n\n**Os que causavam os problemas que descreveste:**\n\n1. **Crash com ficheiros grandes (use-after-free)** — `best` era um ponteiro para dentro do array dinâmico; cada `realloc` no `push` movia o array e deixava `best` pendurado no ar. Com poucos registos raramente se nota; com muitos, a realloc rebentava → crash. Agora guardo o **índice** do melhor em vez do ponteiro.\n2. **Lixo no nome** — `strncpy(e->name, name, NAME_MAX_LEN)` não garantia terminação NUL quando o nome tinha ≥16 chars, e o `scanf(\"%s\")` sem largura máxima transbordava o buffer com nomes longos. Substituí por um leitor de tokens próprio (`read_name`) que corta o nome em 15 chars, garante `'\\0'`, e **consome o token inteiro** mesmo que exceda o buffer — senão os restos do nome ficavam no stdin e corrompiam as linhas seguintes (descobri isto nos testes: só 1 linha era parseada).\n\n**Outros problemas que encontrei:**\n\n3. **Input vazio** — divisão por zero em `sum / l.len` e dereferência NULL de `best`. Agora mostra só `sem dados` e sai com 0, como pedido.\n4. **Média errada** — `(double)(sum / l.len)` fazia divisão inteira antes do cast, perdendo os decimais. Agora `(double)sum / l.len`.\n5. **Overflow de inteiros** — `sum` e os valores passaram a `long long`, para não ter comportamento indefinido com valores grandes (testei com ±9×10¹⁸ e funciona). Também verifiquei o resultado do `realloc` (estava por verificar).\n\n**Testes feitos:** compilação limpa com `-Wall -Wextra`; ficheiro pequeno (output idêntico ao formato anterior: `linhas:`, `media:`, `maior:`); input vazio (`sem dados`, exit 0); ficheiro com 200k e 500k linhas com nomes longos/unicode e valores ±10⁹, com resultados verificados contra Python; tudo corrido também com AddressSanitizer/UBSan sem erros."
+}

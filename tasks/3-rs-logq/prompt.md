@@ -1,0 +1,1 @@
+quero duas opçoes novas neste programa: `--json` e `--since`. como elas têm de funcionar está no README na parte "planned". o que ja existe tem de continuar igual. sem crates, so a std. compila e testa antes de dizeres que está feito

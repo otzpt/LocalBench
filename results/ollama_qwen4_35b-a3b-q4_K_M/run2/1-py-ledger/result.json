@@ -1,0 +1,45 @@
+{
+ "end": "done",
+ "steps": 10,
+ "tokens": 3166,
+ "peak_context": 5299,
+ "compacted": 0,
+ "wall": 83,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   true
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "Tudo resolvido. ✅\n\n**A causa:** em `ledger/money.py`, `parse_amount` aplicava o sinal só à parte inteira:\n- `parse_amount(\"-12,50\")` → `int(\"-12\")*100 + 50` = **-1150** em vez de **-1250** centavos.\n- Cada reembolso ficava 2× a fração deslocado (para `-0,75` até o sinal desaparecia: dava **+75**), daí os totais mensais errados nos meses com reembolsos. Os testes não apanharam porque só testavam valores positivos.\n- Aproveitei e corrigi um bug gémeo em `format_amount`: centavos negativos eram formatados mal (`-1250` → `-13,50`), afetando categorias/meses com saldo negativo.\n\n**Correções em `ledger/money.py`:**\n- `parse_amount`: extrai o sinal antes de converter e aplica-o ao total em centavos.\n- `format_amount`: formata com `abs()` e prefixa o sinal manualmente.\n\n**Testes novos em `tests/test_ledger.py`:**\n- `test_parse_negative` — parse de negativos simples (`-12,50`), intermédios (`-0,75`) e com separador de milhares.\n- `test_format_negative` — formatação de negativos e de zero.\n- `test_monthly_with_refunds` —端到端: escreve um CSV temporário com reembolsos, passa por `store.load` + `report.monthly` e verifica os totais exatos (9.340 e 101.935 centavos).\n\n**Verificado:** os 6 testes passam, e o relatório real com `exemplo.csv` agora dá `2026-01 = 93,40` e `2026-02 = 1.019,35` (antes saíam 94,40 e 1.020,85)."
+}
