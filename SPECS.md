@@ -39,9 +39,10 @@ Read from the LACT config. The memory offset matters most here: a model partly o
 | Mode | Precision Boost Overdrive |
 | Boost override | +200 MHz |
 | Curve Optimizer | -25, all cores |
-| PPT / TDC / EDC | limits removed |
+| PBO scalar | 2x |
+| PPT / TDC / EDC | 4000 W (no limit) / 205 A / 225 A |
 
-Measured in October with TDC 205 A / EDC 225 A (raising them further did not change clocks): 30 minutes of Prime95 Small FFTs on 12 threads with 0 errors, 5.13 GHz mean all-core clock, 95.6 °C peak. Zen 4 is built to boost until it reaches about 95 °C, so the peak is expected under this load.
+Measured with these settings: 30 minutes of Prime95 Small FFTs on 12 threads with 0 errors, 5.13 GHz mean all-core clock, 95.6 °C peak. Zen 4 is built to boost until it reaches about 95 °C, so the peak is expected under this load.
 
 ### RAM (BIOS)
 
