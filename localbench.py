@@ -34,6 +34,7 @@ TIMEOUT = 90 * 60
 OUT_LIMIT = 12000
 OUT_CAP = 4 << 20  # bytes kept from each of stdout and stderr; the rest is read and dropped
 FILE_CAP = 4 << 20  # largest file the read and edit tools open
+GRADE_CAP = 64 << 20  # files above this are left out of the graded copy
 COMPACT_AT = NUM_CTX // 2  # tokens; the other half is room for one long answer
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat"
 OPENAI = os.environ.get("OPENAI_URL", "http://127.0.0.1:8080/v1") + "/chat/completions"
@@ -172,10 +173,24 @@ def regular(p):
     return p
 
 
-def unsafe(folder, names):
-    """copytree ignore list: links and special files the model left. Graders run on the host and write into the copy."""
-    paths = [os.path.join(folder, n) for n in names]
-    return [os.path.basename(q) for q in paths if os.path.islink(q) or not (os.path.isfile(q) or os.path.isdir(q))]
+def unsafe(path):
+    """Links, pipes, devices and huge files. Graders run on the host and write into the copy, so none of these may be in it."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    return not (stat.S_ISDIR(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_size <= GRADE_CAP))
+
+
+def scrub(root):
+    """Removes what unsafe() matches. Run after every command, since the model's own programs run during grading.
+    bwrap has its own PID namespace, so nothing from the command is still running when this walks the tree."""
+    for folder, dirs, names in os.walk(root):
+        for n in dirs + names:
+            q = os.path.join(folder, n)
+            if unsafe(q):
+                os.unlink(q)
+        dirs[:] = [d for d in dirs if os.path.isdir(os.path.join(folder, d)) and not os.path.islink(os.path.join(folder, d))]
 
 
 def clip(s):
@@ -235,8 +250,14 @@ def grade(task, work, final=""):
     # Graded on a copy, so a hidden test never lands in the saved result.
     with tempfile.TemporaryDirectory() as d:
         copy = pathlib.Path(d) / "w"
-        shutil.copytree(work, copy, ignore=unsafe)
-        return mod.check(copy, lambda c, t=60: sandbox(copy, c, t), ROOT / "tasks" / task / "repo", final)
+        shutil.copytree(work, copy, ignore=lambda folder, names: [n for n in names if unsafe(os.path.join(folder, n))])
+
+        def sh(command, timeout=60):
+            result = sandbox(copy, command, timeout)
+            scrub(copy)
+            return result
+
+        return mod.check(copy, sh, ROOT / "tasks" / task / "repo", final)
 
 
 def run(model, task, n, label, extra):
