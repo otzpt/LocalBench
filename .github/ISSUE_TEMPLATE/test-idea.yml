@@ -1,0 +1,38 @@
+name: Suggest a test
+description: A task or kind of test you want to see models graded on.
+title: "Test idea: "
+labels: ["test idea"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: The task
+      description: What you would ask the model, in your own words.
+      placeholder: "Make me a header-only ring buffer in C, and tell me the functions."
+    validations:
+      required: true
+  - type: textarea
+    id: grading
+    attributes:
+      label: How to tell if it got it right
+      description: Tests here are graded automatically, not by opinion. What should be checked?
+      placeholder: "Compiles with -Wall -Wextra -Werror, wraps around after N pushes, no leaks under ASan."
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of test
+      options:
+        - "Fix a bug in an existing project"
+        - "Build something from a description"
+        - "Write tests or review code"
+        - "A small library or helper"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Optional. A real situation where a local model helped or failed you at this.

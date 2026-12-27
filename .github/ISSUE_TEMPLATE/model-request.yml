@@ -1,0 +1,38 @@
+name: Request a model
+description: Ask for a model to be tested on the same hardware and tasks.
+title: "Model request: "
+labels: ["model request"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The exact name, so there is no doubt which file to run.
+      placeholder: "qwen4:35b-a3b-q4_K_M, or a Hugging Face link with the quant"
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine
+      description: Where you run it, or where you want it tested.
+      placeholder: "Ollama, llama.cpp, Strata, LM Studio, vLLM"
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this model
+      description: What you use it for, or what you want to know about it.
+      placeholder: "It claims to beat X at coding, I want to know if it holds up with tools on 8 GB."
+    validations:
+      required: true
+  - type: dropdown
+    id: fits
+    attributes:
+      label: Does it fit a normal PC?
+      description: Tests run on an 8 GB GPU with 32 GB of system RAM. Models that cannot load there cannot be tested.
+      options:
+        - "Yes, I have run it on 8 GB VRAM or less"
+        - "Probably, it is under ~25 GB at this quant"
+        - "Not sure"
+    validations:
+      required: true
