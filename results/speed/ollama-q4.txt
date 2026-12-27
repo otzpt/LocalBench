@@ -1,0 +1,8 @@
+0 story 21.9 s gen 500 40.5 tok/s prompt 57 18.3 tok/s
+0 code 11.2 s gen 500 48.6 tok/s prompt 67 74.3 tok/s
+0 pt 11.2 s gen 500 48.2 tok/s prompt 67 81.6 tok/s
+0 longprompt 23.8 s gen 500 48.2 tok/s prompt 4089 305.2 tok/s
+1 story 11.7 s gen 500 46.0 tok/s prompt 57 75.9 tok/s
+1 code 10.8 s gen 500 50.4 tok/s prompt 69 82.7 tok/s
+1 pt 10.8 s gen 500 50.2 tok/s prompt 67 84.0 tok/s
+1 longprompt 22.6 s gen 500 48.9 tok/s prompt 4088 331.6 tok/s

@@ -59,6 +59,19 @@ The tasks in this repo, where the model works with tools and hidden tests grade 
 
 The 3-bit model on Strata is about 2.7x faster per token and finishes in less than half the time, for a few lost checks. Both fit an 8 GB card with the rest of the model in system RAM. Per-task scores: `python3 localbench.py report`.
 
+## Where the speed comes from
+
+Same 8 GB card, same prompts, each setup from a fresh load ([details and raw output](results/speed/)):
+
+| Setup | Median tok/s |
+|---|---|
+| Ollama, Q4_K_M | 48 |
+| Ollama, the same IQ3_XXS file Strata uses | 38 |
+| Strata, IQ3_XXS, MTP off | 81 |
+| Strata, IQ3_XXS, MTP on | 96 (112 in the coding agent runs) |
+
+The 3-bit file alone made Ollama slower, not faster. The engine doubled the speed with the same file, and the model's draft head (MTP) added the rest.
+
 ## Read this before trusting a score
 
 Small benchmarks can make a weaker model look stronger, or a strong one look weak. These are the ways it happens here, with the cases where we saw it.
