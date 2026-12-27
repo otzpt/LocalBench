@@ -4,15 +4,20 @@ Every published result in this repo ran on this one desktop. Overclocks are list
 
 ## Hardware
 
-| Part | Model | Settings |
-|---|---|---|
-| GPU | MSI GeForce RTX 2080 SUPER, 8 GB GDDR6 (Turing, compute capability 7.5) | Overclocked with [LACT](https://github.com/ilya-zlobintsev/LACT), see below |
-| CPU | AMD Ryzen 5 7600X, 6 cores / 12 threads | Precision Boost Overdrive on. The kernel reports a 5.65 GHz max clock |
-| RAM | 32 GB DDR5, two modules | 6200 MT/s |
-| Motherboard | MSI X870E GAMING PLUS WIFI | BIOS 1.A63 |
-| Storage | NVMe SSD | Models load from the same drive as the OS |
+| Part | Model |
+|---|---|
+| GPU | MSI GeForce RTX 2080 SUPER, 8 GB GDDR6 (Turing, compute capability 7.5) |
+| CPU | AMD Ryzen 5 7600X, 6 cores / 12 threads, one CCD |
+| RAM | 32 GB DDR5, 2 x 16 GB TEAMGROUP T-Create (rated 6000 MT/s) |
+| Motherboard | MSI X870E GAMING PLUS WIFI, BIOS 1.A63 |
+| CPU cooler | Thermalright Assassin 120, single-tower air |
+| Case | Lian Li O11 Dynamic Mini, 9 x Arctic P12 Pro PST fans, positive pressure |
+| Power supply | MSI MAG 750 W Gold, ATX 3.x |
+| Storage | 2 x Kingston 1 TB NVMe (NV3, NV2). Models load from the same drive as the OS |
 
-## GPU overclock (LACT)
+## Overclocks
+
+### GPU (LACT)
 
 | Setting | Value |
 |---|---|
@@ -24,11 +29,31 @@ Every published result in this repo ran on this one desktop. Overclocks are list
 | PowerMizer mode | Prefer maximum performance |
 | Fan control | Stock curve |
 
-The memory offset matters most here: a model partly on the GPU is limited by memory bandwidth, not by core clock.
+Read from the LACT config. The memory offset matters most here: a model partly on the GPU is limited by memory bandwidth, not by core clock.
 
-## Not recorded
+### CPU (BIOS)
 
-These live in the BIOS and cannot be read from Linux, so they are not listed rather than guessed: the PBO limits and Curve Optimizer values, the RAM timings and whether they come from an EXPO profile, and the CPU cooler.
+| Setting | Value |
+|---|---|
+| Mode | Precision Boost Overdrive |
+| Boost override | +200 MHz |
+| Curve Optimizer | -25, all cores |
+| PBO scalar | 2x |
+| PPT / TDC / EDC | 4000 W (no limit) / 205 A / 225 A |
+
+Measured with these settings: 30 minutes of Prime95 Small FFTs on 12 threads with 0 errors, 5.13 GHz mean all-core clock, 95.6 °C peak (the air cooler is the limit).
+
+### RAM (BIOS)
+
+| Setting | Value |
+|---|---|
+| Speed | 6200 MT/s (from 6000) |
+| Memory controller | UCLK = MCLK, 1:1 (3100 MHz) |
+| Infinity Fabric (FCLK) | 2067 MHz |
+| Timings | the board's tightest preset |
+| Voltage | 1.43 V |
+
+The BIOS values were set by the owner and recorded in October 2026; they were not re-read from the BIOS for this file. The GPU values were read from the machine on 2026-12-27.
 
 ## Software
 
