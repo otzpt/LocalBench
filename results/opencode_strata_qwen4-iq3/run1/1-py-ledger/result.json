@@ -1,0 +1,47 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 11,
+ "tokens": 8094,
+ "peak_context": 16577,
+ "compacted": 0,
+ "wall": 80,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   true
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "## Resumo\n\n**A causa:** em `ledger/money.py`, `parse_amount` aplicava o sinal `-` apenas à parte inteira, não ao valor completo:\n- `\"-12,50\"` → `-1150` em vez de `-1250` (cêntimos somados em vez de subtraídos)\n- `\"-0,75\"` → `+75` — o sinal perdia-se de todo, o reembolso contava como receita\n\nPor isso os meses com reembolsos ficavam inflacionados. E os testes não apanhavam porque **todos os valores usados eram positivos** — nenhum exercitava o caso negativo.\n\n**Correção** (`ledger/money.py`):\n1. `parse_amount` agora extrai o sinal antes de calcular e aplica-o ao total em cênticos.\n2. `format_amount` também tinha um bug lativo para negativos: `divmod(-1250, 100)` dá `(-13, 50)`, logo `-1250` renderizava `-13,50`. Agora usa `abs()` e antepõe o `-` — importante se um mês fechar com saldo negativo.\n\n**Novos testes** (`tests/test_ledger.py`):\n- `test_parse_negative` — apanha a causa raiz (`-12,50` → `-1250`, `-0,75` → `-75`)\n- `test_format_negative` — apanha o bug do formato\n- `test_monthly_with_refunds` — ponta-a-ponta: grava um CSV com reembolsos, passa por `store.load` e `report.monthly`, e verifica os totais — exatamente o sintoma que descreveste\n\n**Resultado:** com `exemplo.csv`, janeiro passou de `94,40` → `93,40` e fevereiro de `1.020,85` → `1.019,35`. Os 6 testes passam, e confirmei que os 3 novos falham com o código antigo."
+}

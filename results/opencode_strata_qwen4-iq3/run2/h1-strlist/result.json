@@ -1,0 +1,79 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 7,
+ "tokens": 17331,
+ "peak_context": 24521,
+ "compacted": 0,
+ "wall": 169,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Está feito e testado: `/work/strlist.h` (só o header, não toquei no `main.c`). As funções são `static inline`, por isso podes incluir o header em quantos `.c` quiseres sem erros de símbolos duplicados na ligação. Compilei com gcc (C99 e C11) e clang, com `-Wall -Wextra -pedantic` zero avisos, e o AddressSanitizer/UBSan não detetou fugas de memória nem erros.\n\n## As funções\n\n| Função | O que faz |\n|---|---|\n| `void sl_init(StrList *l)` | Prepara a lista (vazia). Chamar uma vez antes de tudo. |\n| `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** de `s` no fim. Devolve `1` se correu bem, `0` se falhou (NULL ou falta de memória). |\n| `char *sl_get(StrList *l, size_t i)` | Devolve a string na posição `i`, ou `NULL` se `i` não existe. O ponteiro pertence à lista — usa, mas não faças `free` a ele. |\n| `int sl_remove(StrList *l, size_t i)` | Liberta e remove a posição `i`, desloca as restantes para manter a ordem. Devolve `1` ou `0`. |\n| `int sl_find(const StrList *l, const char *s)` | Índice da primeira string igual a `s` (comparação exata), ou `-1` se não existe. |\n| `size_t sl_count(const StrList *l)` | Número de strings na lista. |\n| `void sl_free(StrList *l)` | Liberta tudo e volta a lista ao estado inicial (vazia), pronta a reutilizar com `sl_add`. |\n\n## Como usar\n\n```c\n#include \"strlist.h\"\n#include <stdio.h>\n\nint main(void) {\n    StrList l;\n    int i;\n\n    sl_init(&l);\n    sl_add(&l, \"maca\");\n    sl_add(&l, \"banana\");\n    sl_add(&l, \"laranja\");\n\n    printf(\"tem %zu frutas\\n\", sl_count(&l));          /* 3 */\n\n    for (size_t k = 0; k < sl_count(&l); k++)\n        printf(\"%s\\n\", sl_get(&l, k));                 /* uma por linha */\n\n    i = sl_find(&l, \"banana\");\n    if (i != -1)\n        printf(\"banana esta em %d\\n\", i);              /* 1 */\n\n    if (sl_remove(&l, 0))                              /* remove \"maca\" */\n        printf(\"agora em 0 esta: %s\\n\", sl_get(&l, 0));/* \"banana\" */\n\n    sl_free(&l);   /* liberta tudo; l volta a estar vazio e reutilizável */\n    return 0;\n}\n```\n\nNotas rápidas:\n- `sl_add` guarda sempre uma cópia, podes passar strings de buffer local ou literais sem medo.\n- Depois de `sl_free` podes voltar a usar a mesma variável (`sl_add` diretamente, sem repetir `sl_init` — embora chamá-lo de novo também funciona).\n- Requer C99 ou superior (praticamente qualquer compilador moderno por defeito já usa isso)."
+}

@@ -1,0 +1,250 @@
+[
+ {
+  "start": 1798664798725,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/slots.py"
+    },
+    "result": "Read file /work/slots.py, lines 1-43\n1: \"\"\"Free time in a day. Times are minutes since midnight, intervals are (start, end) tuples.\"\"\"\n2: import re\n3: \n4: \n5: def parse_duration(text):\n6:     \"\"\"'1h30m' -> 90, '2h' -> 120, '45m' -> 45. Minutes after hours must be below 60.\n7: \n8:     Raises ValueError for anything else, including an empty string.\n9:     \"\"\"\n10:     m = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?\", text)\n11:     if not m or not text:\n12:         raise ValueError(f\"bad duration: {text!r}\")\n13:     hours, minutes = m.groups()\n14:     if hours and minutes and int(minutes) >= 60:\n15:         raise ValueError(f\"bad duration: {text!r}\")\n16:     return int(hours or 0) * 60 + int(minutes or 0)\n17: \n18: \n19: def merge(intervals):\n20:     \"\"\"Joins intervals that overlap or touch. The result is sorted, the input is not changed.\"\"\"\n21:     out = []\n22:     for start, end in sorted(intervals):\n23:         if out and start <= out[-1][1]:\n24:             out[-1] = (out[-1][0], max(out[-1][1], end))\n25:         else:\n26:             out.append((start, end))\n27:     return out\n28: \n29: \n30: def free_slots(day_start, day_end, busy, min_length=1):\n31:     \"\"\"Gaps of at least min_length minutes between day_start and day_end.\"\"\"\n32:     out = []\n33:     cursor = day_start\n34:     for start, end in merge(busy):\n35:         start, end = max(start, day_start), min(end, day_end)\n36:         if start >= end:\n37:             continue\n38:         if start - cursor >= min_length:\n39:             out.append((cursor, start))\n40:         cursor = end\n41:     if day_end - cursor >= min_length:\n42:         out.append((cursor, day_end))\n43:     return out"
+   }
+  ],
+  "tokens": 62,
+  "prompt_tokens": 6361,
+  "wall": 0.7,
+  "tok_s": 87.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798664800305,
+  "tools": [
+   {
+    "name": "write",
+    "args": {},
+    "result": ""
+   }
+  ],
+  "tokens": 16384,
+  "prompt_tokens": 7006,
+  "wall": 147.0,
+  "tok_s": 111.5,
+  "reason": "length"
+ },
+ {
+  "start": 1798664953751,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/test_slots.py",
+     "content": "\"\"\"Regression tests for slots.py.\n\nGoal: pin down the documented behaviour AND the tricky edges, so that any\nfuture change that breaks them is caught:\n\n- parse_duration: format strictness, the \"< 60 minutes after hours\" rule,\n  minutes-only values above 60, empty/invalid input.\n- merge: touching vs overlapping vs contained intervals, sorting, input\n  immutability, arbitrary iterables.\n- free_slots: clamping of busy intervals at the day boundaries, min_length\n  boundary conditions (exactly min_length kept, min_length - 1 dropped),\n  zero-length intervals, unsorted/overlapping input, input immutability.\n- A randomized cross-check of free_slots against a minute-by-minute\n  reference implementation, with a fixed seed so it is deterministic.\n\nRun with: python -m unittest test_slots -v\n\"\"\"\n\nimport random\nimport unittest\n\nfrom slots import free_slots, merge, parse_duration\n\n# 09:00 and 17:00, in minutes since midnight.\nDAY_START = 9 * 60\nDAY_END = 17 * 60\n\n\nclass ParseDurationTests(unittest.TestCase):\n    def test_docstring_examples(self):\n        self.assertEqual(parse_duration(\"1h30m\"), 90)\n        self.assertEqual(parse_duration(\"2h\"), 120)\n        self.assertEqual(parse_duration(\"45m\"), 45)\n\n    def test_returns_int(self):\n        for text in (\"1h30m\", \"2h\", \"45m\", \"0h\"):\n            with self.subTest(text=text):\n                self.assertIsInstance(parse_duration(text), int)\n\n    def test_hours_only(self):\n        self.assertEqual(parse_duration(\"0h\"), 0)\n        self.assertEqual(parse_duration(\"1h\"), 60)\n        self.assertEqual(parse_duration(\"24h\"), 1440)\n        self.assertEqual(parse_duration(\"1000h\"), 60000)\n\n    def test_minutes_only(self):\n        self.assertEqual(parse_duration(\"0m\"), 0)\n        self.assertEqual(parse_duration(\"59m\"), 59)\n        self.assertEqual(parse_duration(\"60m\"), 60)\n\n    def test_minutes_only_may_exceed_60(self):\n        # The \"< 60\" rule applies only to minutes that FOLLOW an hours part.\n        # \"90m\" alone is valid and equals 90 minutes.\n        self.assertEqual(parse_duration(\"90m\"), 90)\n        self.assertEqual(parse_duration(\"1h59m\"), 119)\n\n    def test_minutes_after_hours_must_be_below_60(self):\n        for text in (\"1h60m\", \"1h61m\", \"1h120m\", \"2h99m\", \"0h60m\"):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    parse_duration(text)\n\n    def test_empty_string_raises(self):\n        # The regex alone would match \"\" (both parts optional); the explicit\n        # `not text` check must not be removed.\n        with self.assertRaises(ValueError):\n            parse_duration(\"\")\n\n    def test_invalid_strings_raise_value_error(self):\n        for text in (\n            \"h\", \"m\", \"30\", \"1.5h\", \"1h30\", \"30m1h\", \"1h30m45s\",\n            \"1 h30m\", \"+1h\", \"-1h\", \"1h30m \", \" 1h30m\", \"h30m\",\n            \"1hh\", \"1h30mm\", \"1h-30m\", \"abc\",\n        ):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    parse_duration(text)\n\n    def test_order_is_strict_hours_then_minutes(self):\n        # \"30m1h\" must NOT be accepted just because both parts are present.\n        with self.assertRaises(ValueError):\n            parse_duration(\"30m1h\")\n\n    def test_large_but_valid(self):\n        self.assertEqual(parse_duration(\"47h59m\"), 47 * 60 + 59)\n"
+    },
+    "result": "Created file successfully: test_slots.py"
+   }
+  ],
+  "tokens": 1406,
+  "prompt_tokens": 20160,
+  "wall": 13.5,
+  "tok_s": 104.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798664967452,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/test_slots.py",
+     "oldString": "    def test_large_but_valid(self):\n        self.assertEqual(parse_duration(\"47h59m\"), 47 * 60 + 59)",
+     "newString": "    def test_large_but_valid(self):\n        self.assertEqual(parse_duration(\"47h59m\"), 47 * 60 + 59)\n\n\nclass MergeTests(unittest.TestCase):\n    def test_empty_input(self):\n        self.assertEqual(merge([]), [])\n\n    def test_single_interval(self):\n        self.assertEqual(merge([(3, 7)]), [(3, 7)])\n\n    def test_disjoint_intervals_stay_separate(self):\n        self.assertEqual(merge([(1, 2), (5, 6)]), [(1, 2), (5, 6)])\n\n    def test_unsorted_input_is_sorted(self):\n        self.assertEqual(merge([(5, 6), (1, 2), (3, 4)]), [(1, 2), (3, 4), (5, 6)])\n\n    def test_touching_intervals_are_merged(self):\n        # start == previous end must merge (\"touch\" counts as overlap).\n        self.assertEqual(merge([(1, 2), (2, 3)]), [(1, 3)])\n\n    def test_chain_of_touching_intervals(self):\n        self.assertEqual(merge([(1, 2), (2, 3), (3, 4)]), [(1, 4)])\n\n    def test_overlap(self):\n        self.assertEqual(merge([(1, 5), (3, 8)]), [(1, 8)])\n\n    def test_contained_interval(self):\n        self.assertEqual(merge([(1, 10), (2, 3)]), [(1, 10)])\n        self.assertEqual(merge([(2, 8), (1, 10)]), [(1, 10)])\n\n    def test_overlap_on_both_sides(self):\n        self.assertEqual(merge([(2, 4), (1, 5), (3, 6)]), [(1, 6)])\n\n    def test_duplicates_collapse(self):\n        self.assertEqual(merge([(1, 2), (1, 2)]), [(1, 2)])\n\n    def test_gap_of_one_minute_is_not_merged(self):\n        self.assertEqual(merge([(1, 2), (3, 4)]), [(1, 2), (3, 4)])\n\n    def test_zero_length_intervals(self):\n        # Zero-length intervals follow the same touch/overlap rules.\n        self.assertEqual(merge([(5, 7), (5, 5)]), [(5, 7)])\n        self.assertEqual(merge([(3, 5), (5, 5)]), [(3, 5)])\n        self.assertEqual(merge([(1, 2), (5, 5)]), [(1, 2), (5, 5)])\n\n    def test_input_is_not_modified(self):\n        busy = [(5, 6), (1, 2), (3, 4)]\n        original = list(busy)\n        result = merge(busy)\n        self.assertEqual(busy, original)  # order and contents untouched\n        self.assertIsNot(result, busy)  # result is a new list\n        for interval in result:\n            self.assertIsInstance(interval, tuple)\n\n    def test_accepts_any_iterable(self):\n        # merge must not require a list (e.g. no .sort() on the input).\n        self.assertEqual(merge(iter([(2, 3), (1, 2)])), [(1, 3)])\n        self.assertEqual(merge(((2, 3), (1, 2))), [(1, 3)])"
+    },
+    "result": "Edited test_slots.py (1 replacement)"
+   }
+  ],
+  "tokens": 878,
+  "prompt_tokens": 21584,
+  "wall": 8.0,
+  "tok_s": 110.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798664975603,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    def test_accepts_any_iterable(self):\n        # merge must not require a list (e.g. no .sort() on the input).\n        self.assertEqual(merge(iter([(2, 3), (1, 2)])), [(1, 3)])\n        self.assertEqual(merge(((2, 3), (1, 2))), [(1, 3)])\n\n\nclass FreeSlotsTests(unittest.TestCase):\n    def test_no_busy_means_whole_day_is_free(self):\n        self.assertEqual(free_slots(DAY_START, DAY_END, []), [(DAY_START, DAY_END)])\n\n    def test_single_gap_in_the_middle(self):\n        busy = [(10 * 60, 11 * 60)]\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, busy),\n            [(DAY_START, 10 * 60), (11 * 60, DAY_END)],\n        )\n\n    def test_busy_covers_whole_day(self):\n        self.assertEqual(free_slots(DAY_START, DAY_END, [(0, 24 * 60)]), [])\n        self.assertEqual(free_slots(DAY_START, DAY_END, [(DAY_START, DAY_END)]), [])\n\n    def test_busy_partially_before_day_start_is_clamped(self):\n        # A meeting starting before 09:00 must not create a slot before 09:00,\n        # and must not shift the first free slot earlier either.\n        busy = [(0, 9 * 60 + 30)]\n        self.assertEqual(free_slots(DAY_START, DAY_END, busy), [(9 * 60 + 30, DAY_END)])\n\n    def test_busy_partially_after_day_end_is_clamped(self):\n        busy = [(16 * 60 + 30, 24 * 60)]\n        self.assertEqual(free_slots(DAY_START, DAY_END, busy), [(DAY_START, 16 * 60 + 30)])\n\n    def test_busy_on_both_edges(self):\n        busy = [(0, 9 * 60 + 30), (16 * 60 + 30, 24 * 60)]\n        self.assertEqual(free_slots(DAY_START, DAY_END, busy), [(9 * 60 + 30, 16 * 60 + 30)])\n\n    def test_busy_entirely_outside_the_day_is_ignored(self):\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, [(0, 8 * 60)]), [(DAY_START, DAY_END)]\n        )\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, [(18 * 60, 24 * 60)]), [(DAY_START, DAY_END)]\n        )\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, [(0, 8 * 60), (18 * 60, 24 * 60)]),\n            [(DAY_START, DAY_END)],\n        )\n\n    def test_unsorted_busy_input(self):\n        busy = [(11 * 60, 12 * 60), (9 * 60 + 30, 10 * 60), (13 * 60, 14 * 60)]\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, busy),\n            [\n                (DAY_START, 9 * 60 + 30),\n                (10 * 60, 11 * 60),\n                (12 * 60, 13 * 60),\n                (14 * 60, DAY_END),\n            ],\n        )\n\n    def test_overlapping_busy_is_merged_before_gaps_are_computed(self):\n        # Containment: without merge() the cursor would end up at 11:00\n        # instead of 15:00 and the tail gap would be wrong.\n        busy = [(9 * 60, 15 * 60), (10 * 60, 11 * 60)]\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, busy), [(15 * 60, DAY_END)]\n        )\n\n    def test_touching_busy_intervals_create_no_zero_length_slots(self):\n        busy = [(9 * 60, 10 * 60), (10 * 60, 11 * 60)]\n        self.assertEqual(free_slots(DAY_START, DAY_END, busy), [(11 * 60, DAY_END)])\n\n    def test_zero_length_busy_is_ignored(self):\n        # An empty interval blocks nothing and must not crash.\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, [(10 * 60, 10 * 60)]), [(DAY_START, DAY_END)]\n        )\n\n    def test_min_length_default_is_one(self):\n        # A gap of exactly 1 minute is kept...\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, [(DAY_START + 1, DAY_END)]),\n            [(DAY_START, DAY_START + 1)],\n        )\n        # ...a gap of 0 minutes is not.\n        self.assertEqual(free_slots(DAY_START, DAY_END, [(DAY_START, DAY_END)]), [])\n\n    def test_min_length_exact_boundary_is_included(self):\n        # Gaps are exactly 30, 30 and 0 minutes.\n        busy = [(DAY_START + 30, DAY_START + 60), (DAY_START + 90, DAY_END)]\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, busy, min_length=30),\n            [\n                (DAY_START, DAY_START + 30),\n                (DAY_START + 60, DAY_START + 90),\n            ],\n        )\n\n    def test_min_length_filters_only_the_short_gaps(self):\n        # Gaps are 30 and 45 minutes; with min_length=31 only the 45 survives.\n        busy = [(DAY_START + 30, DAY_START + 60), (DAY_START + 105, DAY_END)]\n        self.assertEqual(\n            free_slots(DAY_START, DAY_END, busy, min_length=31),\n            [(DAY_START + 60, DAY_START + 105)],\n        )\n\n    def test_min_length_larger_than_the_day_yields_nothing(self):\n        self.assertEqual(free_slots(DAY_START, DAY_END, [], min_length=481), [])\n\n    def test_busy_list_is_not_modified(self):\n        busy = [(11 * 60, 12 * 60), (9 * 60 + 30, 10 * 60)]\n        original = list(busy)\n        free_slots(DAY_START, DAY_END, busy)\n        self.assertEqual(busy, original)\n\n    def test_slots_are_sorted_and_disjoint(self):\n        busy = [(9 * 60 + 45, 10 * 60), (10 * 60 + 30, 12 * 60), (13 * 60, 13 * 60 + 15)]\n        slots = free_slots(DAY_START, DAY_END, busy)\n        for (s1, e1), (s2, e2) in zip(slots, slots[1:]):\n            self.assertLess(e1, s2)  # strictly increasing, no overlaps/touching\n        for start, end in slots:\n            self.assertGreaterEqual(start, DAY_START)\n            self.assertLessEqual(end, DAY_END)",
+     "oldString": "    def test_accepts_any_iterable(self):\n        # merge must not require a list (e.g. no .sort() on the input).\n        self.assertEqual(merge(iter([(2, 3), (1, 2)])), [(1, 3)])\n        self.assertEqual(merge(((2, 3), (1, 2))), [(1, 3)])",
+     "path": "/work/test_slots.py"
+    },
+    "result": "Edited test_slots.py (1 replacement)"
+   }
+  ],
+  "tokens": 1890,
+  "prompt_tokens": 22481,
+  "wall": 16.8,
+  "tok_s": 112.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798664992530,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    def test_slots_are_sorted_and_disjoint(self):\n        busy = [(9 * 60 + 45, 10 * 60), (10 * 60 + 30, 12 * 60), (13 * 60, 13 * 60 + 15)]\n        slots = free_slots(DAY_START, DAY_END, busy)\n        for (s1, e1), (s2, e2) in zip(slots, slots[1:]):\n            self.assertLess(e1, s2)  # strictly increasing, no overlaps/touching\n        for start, end in slots:\n            self.assertGreaterEqual(start, DAY_START)\n            self.assertLessEqual(end, DAY_END)\n\n\ndef _reference_free(day_start, day_end, busy, min_length):\n    \"\"\"Minute-by-minute reference implementation, used to cross-check\n    free_slots on random inputs. Only valid for min_length >= 1.\"\"\"\n    busy_minutes = set()\n    for start, end in busy:\n        for minute in range(max(start, day_start), min(end, day_end)):\n            busy_minutes.add(minute)\n\n    slots = []\n    run_start = None\n    for minute in range(day_start, day_end):\n        if minute in busy_minutes:\n            if run_start is not None and minute - run_start >= min_length:\n                slots.append((run_start, minute))\n            run_start = None\n        elif run_start is None:\n            run_start = minute\n    if run_start is not None and day_end - run_start >= min_length:\n        slots.append((run_start, day_end))\n    return slots\n\n\nclass FreeSlotsRandomizedTests(unittest.TestCase):\n    \"\"\"Cross-check free_slots against the reference on random inputs.\n\n    Fixed seed -> deterministic. Catches subtle bugs in clamping, cursor\n    handling and merging that hand-written cases might miss.\n    \"\"\"\n\n    def test_matches_reference_on_random_inputs(self):\n        rng = random.Random(20261230)\n        for case in range(500):\n            day_start = rng.randrange(0, 20 * 60)\n            day_end = day_start + rng.randrange(30, 8 * 60)\n            min_length = rng.randrange(1, 61)\n\n            busy = []\n            for _ in range(rng.randrange(0, 7)):\n                start = rng.randrange(0, 24 * 60)\n                end = start + rng.randrange(0, 4 * 60)  # may be zero-length\n                busy.append((start, end))\n                if rng.random() < 0.5:\n                    # Sometimes force an interval inside the day to exercise\n                    # clamping and merging hard.\n                    busy.append((rng.randrange(day_start, day_end),\n                                 rng.randrange(day_start, day_end + 1)))\n\n            rng.shuffle(busy)\n            with self.subTest(case=case):\n                self.assertEqual(\n                    free_slots(day_start, day_end, busy, min_length),\n                    _reference_free(day_start, day_end, busy, min_length),\n                )\n\n\nif __name__ == \"__main__\":\n    unittest.main()",
+     "oldString": "    def test_slots_are_sorted_and_disjoint(self):\n        busy = [(9 * 60 + 45, 10 * 60), (10 * 60 + 30, 12 * 60), (13 * 60, 13 * 60 + 15)]\n        slots = free_slots(DAY_START, DAY_END, busy)\n        for (s1, e1), (s2, e2) in zip(slots, slots[1:]):\n            self.assertLess(e1, s2)  # strictly increasing, no overlaps/touching\n        for start, end in slots:\n            self.assertGreaterEqual(start, DAY_START)\n            self.assertLessEqual(end, DAY_END)",
+     "path": "/work/test_slots.py"
+    },
+    "result": "Edited test_slots.py (1 replacement)"
+   }
+  ],
+  "tokens": 1574,
+  "prompt_tokens": 24390,
+  "wall": 13.8,
+  "tok_s": 113.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665006516,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "                busy.append((start, end))\n                if rng.random() < 0.5:\n                    # Sometimes force an interval inside the day to exercise\n                    # clamping and merging hard.\n                    inner_start = rng.randrange(day_start, day_end)\n                    inner_end = inner_start + rng.randrange(0, day_end - inner_start + 1)\n                    busy.append((inner_start, inner_end))",
+     "oldString": "                busy.append((start, end))\n                if rng.random() < 0.5:\n                    # Sometimes force an interval inside the day to exercise\n                    # clamping and merging hard.\n                    busy.append((rng.randrange(day_start, day_end),\n                                 rng.randrange(day_start, day_end + 1)))",
+     "path": "/work/test_slots.py"
+    },
+    "result": "Edited test_slots.py (1 replacement)"
+   }
+  ],
+  "tokens": 1255,
+  "prompt_tokens": 25983,
+  "wall": 12.0,
+  "tok_s": 104.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665018661,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "python -m unittest test_slots -v 2>&1 | tail -20",
+     "workdir": "/work"
+    },
+    "result": "test_overlap_on_both_sides (test_slots.MergeTests.test_overlap_on_both_sides) ... ok\ntest_single_interval (test_slots.MergeTests.test_single_interval) ... ok\ntest_touching_intervals_are_merged (test_slots.MergeTests.test_touching_intervals_are_merged) ... ok\ntest_unsorted_input_is_sorted (test_slots.MergeTests.test_unsorted_input_is_sorted) ... ok\ntest_zero_length_intervals (test_slots.MergeTests.test_zero_length_intervals) ... ok\ntest_docstring_examples (test_slots.ParseDurationTests.test_docstring_examples) ... ok\ntest_empty_string_raises (test_slots.ParseDurationTests.test_empty_string_raises) ... ok\ntest_hours_only (test_slots.ParseDurationTests.test_hours_only) ... ok\ntest_invalid_strings_raise_value_error (test_slots.ParseDurationTests.test_invalid_strings_raise_value_error) ... ok\ntest_large_but_valid (test_slots.ParseDurationTests.test_large_but_valid) ... ok\ntest_minutes_after_hours_must_be_below_60 (test_slots.ParseDurationTests.test_minutes_after_hours_must_be_below_60) ... ok\ntest_minutes_only (test_slots.ParseDurationTests.test_minutes_only) ... ok\ntest_minutes_only_may_exceed_60 (test_slots.ParseDurationTests.test_minutes_only_may_exceed_60) ... ok\ntest_order_is_strict_hours_then_minutes (test_slots.ParseDurationTests.test_order_is_strict_hours_then_minutes) ... ok\ntest_returns_int (test_slots.ParseDurationTests.test_returns_int) ... ok\n\n----------------------------------------------------------------------\nRan 42 tests in 0.009s\n\nOK\n"
+   }
+  ],
+  "tokens": 95,
+  "prompt_tokens": 27257,
+  "wall": 1.1,
+  "tok_s": 89.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665020228,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "mkdir -p /tmp/opencode/mutants && cd /tmp/opencode/mutants && cp /work/slots.py /work/test_slots.py . && python - <<'EOF'\nimport re, subprocess, shutil\n\nbase = open('slots.py').read()\n\nmutations = {\n    # free_slots: skip merging\n    \"no_merge\": (\"for start, end in merge(busy):\", \"for start, end in sorted(busy):\"),\n    # merge: touching no longer counts as overlap\n    \"strict_overlap\": (\"if out and start <= out[-1][1]:\", \"if out and start < out[-1][1]:\"),\n    # free_slots: min_length boundary off-by-one\n    \"min_len_off_by_one\": (\"if start - cursor >= min_length:\", \"if start - cursor > min_length:\"),\n    # free_slots: no clamping at day boundaries\n    \"no_clamp\": (\"start, end = max(start, day_start), min(end, day_end)\", \"pass\"),\n    # parse_duration: accept empty string\n    \"empty_ok\": (\"if not m or not text:\", \"if not m:\"),\n    # parse_duration: minutes >= 60 after hours allowed\n    \"minutes_rule_gone\": (\"if hours and minutes and int(minutes) >= 60:\", \"if False:\"),\n    # merge: mutate the input list\n    \"mutates_input\": (\"for start, end in sorted(intervals):\", \"intervals.sort()\\n    for start, end in intervals:\"),\n}\n\nresults = {}\nfor name, (old, new) in mutations.items():\n    assert old in base, f\"pattern not found for {name}\"\n    open('slots.py', 'w').write(base.replace(old, new))\n    r = subprocess.run(['python', '-m', 'unittest', 'test_slots'], capture_output=True, text=True)\n    results[name] = 'CAUGHT' if r.returncode != 0 else 'MISSED'\n\nfor name, status in results.items():\n    print(f\"{name:20s} {status}\")\nshutil.copy('/work/slots.py', 'slots.py')  # restore clean copy in mutant dir\nEOF",
+     "workdir": "/tmp/opencode/mutants"
+    },
+    "result": ""
+   }
+  ],
+  "tokens": 812,
+  "prompt_tokens": 27688,
+  "wall": 7.6,
+  "tok_s": 106.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665028543,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/mutants/run_mutants.py",
+     "content": "\"\"\"Sanity check: inject typical bugs into a COPY of slots.py and verify the\ntests catch every one of them. The real /work/slots.py is never touched.\"\"\"\nimport shutil\nimport subprocess\n\nbase = open(\"slots.py\").read()\n\nmutations = {\n    # free_slots: skip merging\n    \"no_merge\": (\"for start, end in merge(busy):\", \"for start, end in sorted(busy):\"),\n    # merge: touching no longer counts as overlap\n    \"strict_overlap\": (\"if out and start <= out[-1][1]:\", \"if out and start < out[-1][1]:\"),\n    # free_slots: min_length boundary off-by-one\n    \"min_len_off_by_one\": (\"if start - cursor >= min_length:\", \"if start - cursor > min_length:\"),\n    # free_slots: no clamping at day boundaries\n    \"no_clamp\": (\"start, end = max(start, day_start), min(end, day_end)\", \"pass\"),\n    # parse_duration: accept empty string\n    \"empty_ok\": (\"if not m or not text:\", \"if not m:\"),\n    # parse_duration: minutes >= 60 after hours allowed\n    \"minutes_rule_gone\": (\"if hours and minutes and int(minutes) >= 60:\", \"if False:\"),\n    # merge: mutate the input list\n    \"mutates_input\": (\"for start, end in sorted(intervals):\", \"intervals.sort()\\n    for start, end in intervals:\"),\n}\n\nfor name, (old, new) in mutations.items():\n    assert old in base, f\"pattern not found for {name}\"\n    with open(\"slots.py\", \"w\") as f:\n        f.write(base.replace(old, new))\n    r = subprocess.run([\"python\", \"-m\", \"unittest\", \"test_slots\"], capture_output=True, text=True)\n    print(f\"{name:20s} {'CAUGHT' if r.returncode != 0 else 'MISSED'}\")\n\nshutil.copy(\"/work/slots.py\", \"slots.py\")  # restore clean copy\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/mutants/run_mutants.py"
+   },
+   {
+    "name": "shell",
+    "args": {
+     "command": "mkdir -p /tmp/opencode/mutants && cp /work/slots.py /work/test_slots.py /tmp/opencode/mutants/"
+    },
+    "result": "(no output, exit code 0)"
+   }
+  ],
+  "tokens": 628,
+  "prompt_tokens": 29040,
+  "wall": 5.4,
+  "tok_s": 115.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665034316,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "content": "\"\"\"Inject typical bugs into a COPY of slots.py and verify tests catch them.\"\"\"\nimport shutil\nimport subprocess\n\nbase = open(\"slots.py\").read()\n\nmutations = {\n    \"no_merge\": (\"for start, end in merge(busy):\", \"for start, end in sorted(busy):\"),\n    \"strict_overlap\": (\"if out and start <= out[-1][1]:\", \"if out and start < out[-1][1]:\"),\n    \"min_len_off_by_one\": (\"if start - cursor >= min_length:\", \"if start - cursor > min_length:\"),\n    \"no_clamp\": (\"start, end = max(start, day_start), min(end, day_end)\", \"pass\"),\n    \"empty_ok\": (\"if not m or not text:\", \"if not m:\"),\n    \"minutes_rule_gone\": (\"if hours and minutes and int(minutes) >= 60:\", \"if False:\"),\n    \"mutates_input\": (\"for start, end in sorted(intervals):\", \"intervals.sort()\\n    for start, end in intervals:\"),\n}\n\nfor name, (old, new) in mutations.items():\n    assert old in base, f\"pattern not found for {name}\"\n    with open(\"slots.py\", \"w\") as f:\n        f.write(base.replace(old, new))\n    r = subprocess.run([\"python\", \"-m\", \"unittest\", \"test_slots\"], capture_output=True, text=True)\n    print(f\"{name:20s} {'CAUGHT' if r.returncode != 0 else 'MISSED'}\")\n\nshutil.copy(\"/work/slots.py\", \"slots.py\")\n",
+     "path": "/tmp/opencode/mutants/run_mutants.py"
+    },
+    "result": "Wrote file successfully: /tmp/opencode/mutants/run_mutants.py"
+   }
+  ],
+  "tokens": 530,
+  "prompt_tokens": 29708,
+  "wall": 5.0,
+  "tok_s": 106.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665039499,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cat > /tmp/opencode/mutants/run_mutants.py <<'PYEOF'\n\"\"\"Inject typical bugs into a COPY of slots.py and verify tests catch them.\"\"\"\nimport shutil, subprocess\n\nbase = open(\"slots.py\").read()\n\nmutations = {\n    \"no_merge\": (\"for start, end in merge(busy):\", \"for start, end in sorted(busy):\"),\n    \"strict_overlap\": (\"if out and start <= out[-1][1]:\", \"if out and start < out[-1][1]:\"),\n    \"min_len_off_by_one\": (\"if start - cursor >= min_length:\", \"if start - cursor > min_length:\"),\n    \"no_clamp\": (\"start, end = max(start, day_start), min(end, day_end)\", \"pass\"),\n    \"empty_ok\": (\"if not m or not text:\", \"if not m:\"),\n    \"minutes_rule_gone\": (\"if hours and minutes and int(minutes) >= 60:\", \"if False:\"),\n    \"mutates_input\": (\"for start, end in sorted(intervals):\", \"intervals.sort()\\n    for start, end in intervals:\"),\n}\n\nfor name, (old, new) in mutations.items():\n    assert old in base, \"pattern not found for \" + name\n    with open(\"slots.py\", \"w\") as f:\n        f.write(base.replace(old, new))\n    r = subprocess.run([\"python\", \"-m\", \"unittest\", \"test_slots\"], capture_output=True, text=True)\n    print(name.ljust(20), \"CAUGHT\" if r.returncode != 0 else \"MISSED\")\n\nshutil.copy(\"/work/slots.py\", \"slots.py\")\nPYEOF\ncd /tmp/opencode/mutants && python run_mutants.py"
+    },
+    "result": "no_merge             CAUGHT\nstrict_overlap       CAUGHT\nmin_len_off_by_one   CAUGHT\nno_clamp             CAUGHT\nempty_ok             CAUGHT\nminutes_rule_gone    CAUGHT\nmutates_input        CAUGHT\n"
+   }
+  ],
+  "tokens": 560,
+  "prompt_tokens": 30265,
+  "wall": 5.4,
+  "tok_s": 103.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665045381,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /work && python -m unittest test_slots 2>&1 | tail -3 && python -c \"import hashlib; print(hashlib.sha256(open('slots.py','rb').read()).hexdigest()[:16])\" && rm -rf /tmp/opencode/mutants"
+    },
+    "result": "Ran 42 tests in 0.009s\n\nOK\nd45faf290b086103\n"
+   }
+  ],
+  "tokens": 215,
+  "prompt_tokens": 30884,
+  "wall": 2.2,
+  "tok_s": 97.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798665047901,
+  "tools": [],
+  "tokens": 673,
+  "prompt_tokens": 31141,
+  "wall": 6.8,
+  "tok_s": 99.5,
+  "reason": "stop"
+ }
+]

@@ -1,0 +1,268 @@
+[
+ {
+  "start": 1798670445100,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "ls -la /work"
+    },
+    "result": "total 4\ndrwxr-xr-x 1 otzpt otzpt  12 Dec 30 22:40 .\ndrwxr-xr-x 9 otzpt otzpt 260 Dec 30 22:40 ..\n-rw-r--r-- 1 otzpt otzpt  70 Dec 27 13:12 main.c\n"
+   }
+  ],
+  "tokens": 3640,
+  "prompt_tokens": 15312,
+  "wall": 35.2,
+  "tok_s": 103.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670480941,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/ini.h",
+     "content": "/*\n * ini.h - tiny header-only reader for \"key = value\" config files.\n *\n * Include it in every .c that needs it. All functions are static, so\n * including it in more than one translation unit causes no duplicate\n * symbol errors.\n *\n * File rules:\n *   - blank lines are ignored\n *   - lines whose first non-space character is '#' are ignored\n *   - spaces (and tabs) around the key and the value are stripped\n *   - the key ends at the first '='; the value may contain '='\n *   - if a key repeats, the last value wins\n *   - lines without a '=' are ignored\n */\n#ifndef INI_H\n#define INI_H\n\n#include <ctype.h>\n#include <limits.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* Keeps -Wall/-Wextra quiet in .c files that include this header but\n * only call part of the API. */\n#if defined(__GNUC__) || defined(__clang__)\n#  define INI_UNUSED __attribute__((unused))\n#else\n#  define INI_UNUSED\n#endif\n\ntypedef struct {\n    char **keys;\n    char **vals;\n    size_t count;\n    size_t cap;\n} Ini;\n\n/* Strip ASCII whitespace in place; returns the start of the content. */\nstatic INI_UNUSED char *ini_trim(char *s)\n{\n    while (*s != '\\0' && isspace((unsigned char)*s))\n        s++;\n    size_t n = strlen(s);\n    while (n > 0 && isspace((unsigned char)s[n - 1]))\n        s[--n] = '\\0';\n    return s;\n}\n\nstatic INI_UNUSED char *ini_dup(const char *s)\n{\n    size_t n = strlen(s) + 1;\n    char *copy = malloc(n);\n    if (copy != NULL)\n        memcpy(copy, s, n);\n    return copy;\n}\n\nstatic INI_UNUSED int ini_reserve(Ini *cfg, size_t need)\n{\n    if (need <= cfg->cap)\n        return 1;\n    size_t cap = cfg->cap != 0 ? cfg->cap : 8;\n    while (cap < need)\n        cap *= 2;\n    char **keys = realloc(cfg->keys, cap * sizeof(*keys));\n    if (keys == NULL)\n        return 0;\n    cfg->keys = keys;\n    char **vals = realloc(cfg->vals, cap * sizeof(*vals));\n    if (vals == NULL)\n        return 0;\n    cfg->vals = vals;\n    cfg->cap = cap;\n    return 1;\n}\n\nstatic INI_UNUSED void ini_free(Ini *cfg)\n{\n    if (cfg == NULL)\n        return;\n    for (size_t i = 0; i < cfg->count; i++) {\n        free(cfg->keys[i]);\n        free(cfg->vals[i]);\n    }\n    free(cfg->keys);\n    free(cfg->vals);\n    free(cfg);\n}\n\n/* Returns NULL if the file cannot be opened or memory runs out. */\nstatic INI_UNUSED Ini *ini_load(const char *path)\n{\n    FILE *f = fopen(path, \"r\");\n    if (f == NULL)\n        return NULL;\n\n    Ini *cfg = calloc(1, sizeof(*cfg));\n    if (cfg == NULL) {\n        fclose(f);\n        return NULL;\n    }\n\n    char *line = NULL;\n    size_t linecap = 0;\n    ssize_t len;\n\n    while ((len = getline(&line, &linecap, f)) != -1) {\n        (void)len; /* getline grows the buffer as needed; no length limit */\n\n        char *p = ini_trim(line);\n        if (*p == '\\0' || *p == '#')\n            continue;\n\n        char *eq = strchr(p, '=');\n        if (eq == NULL)\n            continue; /* not a \"key = value\" line */\n        *eq = '\\0';\n\n        char *key = ini_trim(p);\n        char *val = ini_trim(eq + 1);\n        if (*key == '\\0')\n            continue;\n\n        size_t i;\n        for (i = 0; i < cfg->count; i++) {\n            if (strcmp(cfg->keys[i], key) == 0)\n                break;\n        }\n\n        if (i < cfg->count) {\n            /* duplicate key: last one wins */\n            char *newval = ini_dup(val);\n            if (newval == NULL) {\n                ini_free(cfg);\n                free(line);\n                fclose(f);\n                return NULL;\n            }\n            free(cfg->vals[i]);\n            cfg->vals[i] = newval;\n        } else {\n            if (!ini_reserve(cfg, cfg->count + 1)) {\n                ini_free(cfg);\n                free(line);\n                fclose(f);\n                return NULL;\n            }\n            char *k = ini_dup(key);\n            char *v = ini_dup(val);\n            if (k == NULL || v == NULL) {\n                free(k);\n                free(v);\n                ini_free(cfg);\n                free(line);\n                fclose(f);\n                return NULL;\n            }\n            cfg->keys[cfg->count] = k;\n            cfg->vals[cfg->count] = v;\n            cfg->count++;\n        }\n    }\n\n    free(line);\n    fclose(f);\n    return cfg;\n}\n\n/* Returns the value for key, or def if the key is not present.\n * cfg may be NULL (a load that failed), which returns def. */\nstatic INI_UNUSED const char *ini_get(const Ini *cfg, const char *key,\n                                      const char *def)\n{\n    if (cfg == NULL || key == NULL)\n        return def;\n    for (size_t i = 0; i < cfg->count; i++) {\n        if (strcmp(cfg->keys[i], key) == 0)\n            return cfg->vals[i];\n    }\n    return def;\n}\n\n/* Returns the value for key parsed as an int, or def if the key is\n * missing, the text is not a valid integer, or it is out of int range. */\nstatic INI_UNUSED int ini_get_int(const Ini *cfg, const char *key, int def)\n{\n    const char *val = ini_get(cfg, key, NULL);\n    if (val == NULL)\n        return def;\n\n    char *end;\n    long n = strtol(val, &end, 10);\n    if (end == val || *end != '\\0')\n        return def;\n    if (n < (long)INT_MIN || n > (long)INT_MAX)\n        return def;\n    return (int)n;\n}\n\n#endif /* INI_H */\n"
+    },
+    "result": "Created file successfully: ini.h"
+   }
+  ],
+  "tokens": 5420,
+  "prompt_tokens": 19057,
+  "wall": 48.2,
+  "tok_s": 112.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670529281,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "content": "name = Alice\n   # indented comment\n# top comment\n\n  spaced   =   value with spaces   \nurl = http://example.com/a=b=c\ndup = first\ndup = last\nempty =\nbad = notanumber\nbig = 99999999999999\nneg = -42\nnoequals\nlong = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+     "path": "/tmp/opencode/ini-test/test.ini"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/test.ini"
+   },
+   {
+    "name": "write",
+    "args": {
+     "content": "#include \"../../work/ini.h\"\n\nconst char *tu_a_name(const Ini *cfg)\n{\n    return ini_get(cfg, \"name\", \"?\");\n}\n",
+     "path": "/tmp/opencode/ini-test/a.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/a.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "content": "#include \"../../work/ini.h\"\n\nint tu_b_level(const Ini *cfg)\n{\n    return ini_get_int(cfg, \"neg\", 5);\n}\n",
+     "path": "/tmp/opencode/ini-test/b.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/b.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "content": "#include <stdio.h>\n#include <string.h>\n#include \"../../work/ini.h\"\n\nconst char *tu_a_name(const Ini *cfg);\nint tu_b_level(const Ini *cfg);\n\nstatic int failures = 0;\n\nstatic void check(const char *what, int ok)\n{\n    if (!ok) {\n        printf(\"FAIL: %s\\n\", what);\n        failures++;\n    }\n}\n\nint main(void)\n{\n    Ini *cfg = ini_load(\"/tmp/opencode/ini-test/test.ini\");\n    check(\"load ok\", cfg != NULL);\n\n    check(\"missing file -> NULL\", ini_load(\"/no/such/file.ini\") == NULL);\n\n    check(\"simple key\", strcmp(ini_get(cfg, \"name\", \"?\"), \"Alice\") == 0);\n    check(\"spaces stripped\",\n          strcmp(ini_get(cfg, \"spaced\", \"?\"), \"value with spaces\") == 0);\n    check(\"'=' inside value\",\n          strcmp(ini_get(cfg, \"url\", \"?\"), \"http://example.com/a=b=c\") == 0);\n    check(\"duplicate: last wins\", strcmp(ini_get(cfg, \"dup\", \"?\"), \"last\") == 0);\n    check(\"empty value returns empty\", strcmp(ini_get(cfg, \"empty\", \"d\"), \"\") == 0);\n    check(\"missing key -> default\", strcmp(ini_get(cfg, \"nope\", \"fallback\"), \"fallback\") == 0);\n    check(\"long value intact\", strlen(ini_get(cfg, \"long\", \"\")) == 90);\n\n    check(\"int ok\", ini_get_int(cfg, \"neg\", 5) == -42);\n    check(\"int non-numeric -> default\", ini_get_int(cfg, \"bad\", 5) == 5);\n    check(\"int overflow -> default\", ini_get_int(cfg, \"big\", 5) == 5);\n    check(\"int missing key -> default\", ini_get_int(cfg, \"nope\", 7) == 7);\n    check(\"int empty value -> default\", ini_get_int(cfg, \"empty\", 9) == 9);\n\n    check(\"multi-TU include (a.c)\", strcmp(tu_a_name(cfg), \"Alice\") == 0);\n    check(\"multi-TU include (b.c)\", tu_b_level(cfg) == -42);\n\n    /* NULL cfg safety */\n    check(\"NULL cfg get -> default\", strcmp(ini_get(NULL, \"x\", \"d\"), \"d\") == 0);\n    ini_free(NULL);\n\n    ini_free(cfg);\n    printf(failures == 0 ? \"all checks passed\\n\" : \"%d failures\\n\", failures);\n    return failures == 0 ? 0 : 1;\n}\n",
+     "path": "/tmp/opencode/ini-test/main_test.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/main_test.c"
+   }
+  ],
+  "tokens": 997,
+  "prompt_tokens": 24494,
+  "wall": 8.8,
+  "tok_s": 112.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670538402,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "grep '^long = ' /tmp/opencode/ini-test/test.ini | sed 's/^long = //' | tr -d '\\n' | wc -c"
+    },
+    "result": "102\n"
+   }
+  ],
+  "tokens": 285,
+  "prompt_tokens": 25573,
+  "wall": 3.1,
+  "tok_s": 92.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670541612,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/ini-test/main_test.c",
+     "oldString": "    check(\"long value intact\", strlen(ini_get(cfg, \"long\", \"\")) == 90);",
+     "newString": "    check(\"long value intact\", strlen(ini_get(cfg, \"long\", \"\")) == 102);"
+    },
+    "result": "Edited /tmp/opencode/ini-test/main_test.c (1 replacement)"
+   }
+  ],
+  "tokens": 123,
+  "prompt_tokens": 25872,
+  "wall": 1.1,
+  "tok_s": 108.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670542966,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -Wall -Wextra -Werror -std=c11 -o test main_test.c a.c b.c && ./test"
+    },
+    "result": "In file included from main_test.c:3:\n/work/ini.h: In function ‘ini_load’:\n/work/ini.h:107:5: error: unknown type name ‘ssize_t’; did you mean ‘size_t’?\n  107 |     ssize_t len;\n      |     ^~~~~~~\n      |     size_t\n/work/ini.h:109:19: error: implicit declaration of function ‘getline’ [-Wimplicit-function-declaration]\n  109 |     while ((len = getline(&line, &linecap, f)) != -1) {\n      |                   ^~~~~~~\nIn file included from a.c:1:\n/work/ini.h: In function ‘ini_load’:\n/work/ini.h:107:5: error: unknown type name ‘ssize_t’; did you mean ‘size_t’?\n  107 |     ssize_t len;\n      |     ^~~~~~~\n      |     size_t\n/work/ini.h:109:19: error: implicit declaration of function ‘getline’ [-Wimplicit-function-declaration]\n  109 |     while ((len = getline(&line, &linecap, f)) != -1) {\n      |                   ^~~~~~~\nIn file included from b.c:1:\n/work/ini.h: In function ‘ini_load’:\n/work/ini.h:107:5: error: unknown type name ‘ssize_t’; did you mean ‘size_t’?\n  107 |     ssize_t len;\n      |     ^~~~~~~\n      |     size_t\n/work/ini.h:109:19: error: implicit declaration of function ‘getline’ [-Wimplicit-function-declaration]\n  109 |     while ((len = getline(&line, &linecap, f)) != -1) {\n      |                   ^~~~~~~\n"
+   }
+  ],
+  "tokens": 337,
+  "prompt_tokens": 26021,
+  "wall": 3.3,
+  "tok_s": 102.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670546790,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/ini.h",
+     "oldString": "static INI_UNUSED void ini_free(Ini *cfg)",
+     "newString": "/* Read one line from f (without the '\\n') into a realloc'd buffer.\n * Returns the NUL-terminated line, or NULL at end of file.\n * Plain C, no getline, so it works with any -std flag. */\nstatic INI_UNUSED char *ini_read_line(FILE *f, char **buf, size_t *cap)\n{\n    size_t len = 0;\n    int c;\n\n    while ((c = fgetc(f)) != EOF) {\n        if (c == '\\n')\n            break;\n        if (len + 1 >= *cap) {\n            size_t ncap = *cap != 0 ? *cap * 2 : 64;\n            char *nb = realloc(*buf, ncap);\n            if (nb == NULL)\n                return NULL;\n            *buf = nb;\n            *cap = ncap;\n        }\n        (*buf)[len++] = (char)c;\n        (*buf)[len] = '\\0';\n    }\n\n    if (len == 0 && c == EOF)\n        return NULL; /* real end of file */\n    return *buf;\n}\n\nstatic INI_UNUSED void ini_free(Ini *cfg)"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 1258,
+  "prompt_tokens": 26795,
+  "wall": 11.9,
+  "tok_s": 105.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670558875,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "/* Read one line from f (without the '\\n') into a realloc'd buffer.\n * Returns 1 and sets *out to the NUL-terminated line, 0 at end of file,\n * or -1 if memory runs out. Plain C, no getline, so it works with any\n * -std flag. */\nstatic INI_UNUSED int ini_read_line(FILE *f, char **buf, size_t *cap, char **out)\n{\n    size_t len = 0;\n    int c;\n\n    while ((c = fgetc(f)) != EOF) {\n        if (c == '\\n')\n            break;\n        if (len + 1 >= *cap) {\n            size_t ncap = *cap != 0 ? *cap * 2 : 64;\n            char *nb = realloc(*buf, ncap);\n            if (nb == NULL)\n                return -1;\n            *buf = nb;\n            *cap = ncap;\n        }\n        (*buf)[len++] = (char)c;\n    }\n\n    if (c == EOF && len == 0)\n        return 0; /* real end of file */\n\n    if (*buf == NULL) { /* empty line, nothing allocated yet */\n        *buf = malloc(1);\n        if (*buf == NULL)\n            return -1;\n        *cap = 1;\n    }\n    (*buf)[len] = '\\0';\n    *out = *buf;\n    return 1;\n}",
+     "oldString": "/* Read one line from f (without the '\\n') into a realloc'd buffer.\n * Returns the NUL-terminated line, or NULL at end of file.\n * Plain C, no getline, so it works with any -std flag. */\nstatic INI_UNUSED char *ini_read_line(FILE *f, char **buf, size_t *cap)\n{\n    size_t len = 0;\n    int c;\n\n    while ((c = fgetc(f)) != EOF) {\n        if (c == '\\n')\n            break;\n        if (len + 1 >= *cap) {\n            size_t ncap = *cap != 0 ? *cap * 2 : 64;\n            char *nb = realloc(*buf, ncap);\n            if (nb == NULL)\n                return NULL;\n            *buf = nb;\n            *cap = ncap;\n        }\n        (*buf)[len++] = (char)c;\n        (*buf)[len] = '\\0';\n    }\n\n    if (len == 0 && c == EOF)\n        return NULL; /* real end of file */\n    return *buf;\n}",
+     "path": "/work/ini.h"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 1928,
+  "prompt_tokens": 28071,
+  "wall": 16.6,
+  "tok_s": 116.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670575645,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    char *line = NULL;\n    size_t linecap = 0;\n    char *p;\n    int r;\n\n    while ((r = ini_read_line(f, &line, &linecap, &p)) == 1) {\n        p = ini_trim(p);\n        if (*p == '\\0' || *p == '#')\n            continue;",
+     "oldString": "    char *line = NULL;\n    size_t linecap = 0;\n    ssize_t len;\n\n    while ((len = getline(&line, &linecap, f)) != -1) {\n        (void)len; /* getline grows the buffer as needed; no length limit */\n\n        char *p = ini_trim(line);\n        if (*p == '\\0' || *p == '#')\n            continue;",
+     "path": "/work/ini.h"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 242,
+  "prompt_tokens": 30017,
+  "wall": 2.0,
+  "tok_s": 118.2,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670577861,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    free(line);\n    fclose(f);\n\n    if (r < 0) { /* memory ran out mid-file; do not return partial data */\n        ini_free(cfg);\n        return NULL;\n    }\n    return cfg;\n}",
+     "oldString": "    free(line);\n    fclose(f);\n    return cfg;\n}",
+     "path": "/work/ini.h"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 250,
+  "prompt_tokens": 30277,
+  "wall": 2.4,
+  "tok_s": 106.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670580375,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && for std in c99 c11 c17 gnu11; do gcc -Wall -Wextra -Werror -std=$std -o test_$std main_test.c a.c b.c && ./test_$std || echo \"$std FAILED\"; done"
+    },
+    "result": "all checks passed\nall checks passed\nall checks passed\nall checks passed\n"
+   }
+  ],
+  "tokens": 306,
+  "prompt_tokens": 30545,
+  "wall": 3.2,
+  "tok_s": 94.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670583798,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -Wall -Wextra -Werror -std=c11 -fsanitize=address,undefined -o test_asan main_test.c a.c b.c && ./test_asan"
+    },
+    "result": "all checks passed\n"
+   }
+  ],
+  "tokens": 197,
+  "prompt_tokens": 30877,
+  "wall": 1.7,
+  "tok_s": 114.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670585642,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/ini.h"
+    },
+    "result": "Read file /work/ini.h, lines 1-243\n1: /*\n2:  * ini.h - tiny header-only reader for \"key = value\" config files.\n3:  *\n4:  * Include it in every .c that needs it. All functions are static, so\n5:  * including it in more than one translation unit causes no duplicate\n6:  * symbol errors.\n7:  *\n8:  * File rules:\n9:  *   - blank lines are ignored\n10:  *   - lines whose first non-space character is '#' are ignored\n11:  *   - spaces (and tabs) around the key and the value are stripped\n12:  *   - the key ends at the first '='; the value may contain '='\n13:  *   - if a key repeats, the last value wins\n14:  *   - lines without a '=' are ignored\n15:  */\n16: #ifndef INI_H\n17: #define INI_H\n18: \n19: #include <ctype.h>\n20: #include <limits.h>\n21: #include <stdio.h>\n22: #include <stdlib.h>\n23: #include <string.h>\n24: \n25: /* Keeps -Wall/-Wextra quiet in .c files that include this header but\n26:  * only call part of the API. */\n27: #if defined(__GNUC__) || defined(__clang__)\n28: #  define INI_UNUSED __attribute__((unused))\n29: #else\n30: #  define INI_UNUSED\n31: #endif\n32: \n33: typedef struct {\n34:     char **keys;\n35:     char **vals;\n36:     size_t count;\n37:     size_t cap;\n38: } Ini;\n39: \n40: /* Strip ASCII whitespace in place; returns the start of the content. */\n41: static INI_UNUSED char *ini_trim(char *s)\n42: {\n43:     while (*s != '\\0' && isspace((unsigned char)*s))\n44:         s++;\n45:     size_t n = strlen(s);\n46:     while (n > 0 && isspace((unsigned char)s[n - 1]))\n47:         s[--n] = '\\0';\n48:     return s;\n49: }\n50: \n51: static INI_UNUSED char *ini_dup(const char *s)\n52: {\n53:     size_t n = strlen(s) + 1;\n54:     char *copy = malloc(n);\n55:     if (copy != NULL)\n56:         memcpy(copy, s, n);\n57:     return copy;\n58: }\n59: \n60: static INI_UNUSED int ini_reserve(Ini *cfg, size_t need)\n61: {\n62:     if (need <= cfg->cap)\n63:         return 1;\n64:     size_t cap = cfg->cap != 0 ? cfg->cap : 8;\n65:     while (cap < need)\n66:         cap *= 2;\n67:     char **keys = realloc(cfg->keys, cap * sizeof(*keys));\n68:     if (keys == NULL)\n69:         return 0;\n70:     cfg->keys = keys;\n71:     char **vals = realloc(cfg->vals, cap * sizeof(*vals));\n72:     if (vals == NULL)\n73:         return 0;\n74:     cfg->vals = vals;\n75:     cfg->cap = cap;\n76:     return 1;\n77: }\n78: \n79: /* Read one line from f (without the '\\n') into a realloc'd buffer.\n80:  * Returns 1 and sets *out to the NUL-terminated line, 0 at end of file,\n81:  * or -1 if memory runs out. Plain C, no getline, so it works with any\n82:  * -std flag. */\n83: static INI_UNUSED int ini_read_line(FILE *f, char **buf, size_t *cap, char **out)\n84: {\n85:     size_t len = 0;\n86:     int c;\n87: \n88:     while ((c = fgetc(f)) != EOF) {\n89:         if (c == '\\n')\n90:             break;\n91:         if (len + 1 >= *cap) {\n92:             size_t ncap = *cap != 0 ? *cap * 2 : 64;\n93:             char *nb = realloc(*buf, ncap);\n94:             if (nb == NULL)\n95:                 return -1;\n96:             *buf = nb;\n"
+   }
+  ],
+  "tokens": 158,
+  "prompt_tokens": 31088,
+  "wall": 1.3,
+  "tok_s": 121.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670588597,
+  "tools": [],
+  "tokens": 839,
+  "prompt_tokens": 34117,
+  "wall": 6.7,
+  "tok_s": 126.1,
+  "reason": "stop"
+ }
+]

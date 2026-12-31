@@ -1,0 +1,65 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "instructions": "/home/otzpt/.claude/CLAUDE.md"
+ },
+ "end": "done",
+ "steps": 17,
+ "tokens": 21754,
+ "peak_context": 40364,
+ "compacted": 0,
+ "wall": 223,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Feito. Todos os bugs foram reproduzidos no código original antes de corrigir, e as correções foram verificadas com ASan/UBSan e contra uma referência independente (awk).\n\n## Bugs encontrados (todos observados, exceto um)\n\n1. **Input vazio crasha**: `sum / l.len` com `len == 0` dá divisão por zero (SIGFPE, exit 136), além de dereferência de `best == NULL`. Agora mostra só `sem dados` e sai com 0, como pediste.\n2. **Crash com ficheiros grandes (o \"às vezes\")**: `best` era um ponteiro para dentro do array; quando `realloc` move o bloco, o ponteiro fica dangling. ASan confirms: heap-use-after-free na linha 40. Se o realloc movia o bloco, crashava ou lia lixo; se não movia, parecia funcionar. Daí a intermitência. Agora o máximo é procurado por índice, depois do loop.\n3. **Lixo no nome**: `strncpy(e->name, name, 16)` não termina com NUL quando o nome tem ≥16 chars, e o `printf(\"%s\")` lia para lá do campo. Além disso a entrada só guardava 16 chars quando o buffer de leitura tinha 64 (truncação silenciosa). agora o nome tem 64 bytes com terminação garantida.\n4. **Stack overflow**: `scanf(\"%s\", name)` sem limite de largura estoura `name[64]` com nomes longos (observado: stack smashing).\n5. **Média errada**: `sum / (int)l.len` era divisão inteira antes do cast. Num ficheiro grande mostrava `0.00` quando o certo era `-0.92`. Agora é divisão real.\n6. **realloc sem verificação**: em falha, o ponteiro antigo perdia-se e o programa escrevia through NULL. Agora dá erro em stderr e sai com 1.\n7. **`sum` como int**: risco de overflow (inferido, não observado). Agora é `long`.\n\n## Mudança de parsing\n\nPassei de `scanf` (ignora quebras de linha) para `fgets` + `sscanf` por linha. Motivo: com `scanf`, um único nome longo corrompia o stream e o resto do ficheiro era descartado em silêncio (testei: ficheiro de 2 linhas dava \"sem dados\"). Por linha, uma linha malformada ou demasiado longa descarta só essa linha, sem perder o resto.\n\n## Limites documentados (marcados com SIMPLIFICATION no código)\n\n- Nomes até 63 chars, linhas até 511 chars. Acima disso a linha é saltada. Se os teados ficheiros grandes tiverem nomes maiores que isso, digo e passamos a alocação dinâmica.\n\n## Verificação (observado)\n\n- `pequeno.txt`: output byte-idêntico ao original, formato das três linhas inalterado.\n- Vazio e só espaços: `sem dados`, exit 0.\n- Ficheiro de 200k linhas: igual à referência awk (`linhas: 200000`, `media: -0.92`, `maior: nome000290 (1000)`), limpo em ASan+UBSan.\n- Nomes de 16 a 63 chars: mostrados inteiros, sem lixo.\n- Empates: primeiro máximo ganha, igual ao original.\n- Build com `-Wall -Wextra` sem avisos.\n\nUma diferença de comportamento a saber: linhas malformadas (ex. nome sem valor) agora são saltadas em vez de parar a leitura toda. Para input bem formado \"nome valor\", o resultado é idêntico ao esperado."
+}

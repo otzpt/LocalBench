@@ -1,0 +1,87 @@
+{
+ "model": "opencode:strata-alt/glimmer-gsq-rco-iq2_s",
+ "extra": {},
+ "end": "done",
+ "steps": 8,
+ "tokens": 5978,
+ "peak_context": 12876,
+ "compacted": 0,
+ "wall": 1585,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Created `ini.h` in `/work`. I didn't touch `main.c`.\n\nIt's header-only — all functions are `static inline`, so you can `#include \"ini.h\"` in more than one `.c` file without duplicate-symbol errors.\n\n### Functions\n\n| Function | Returns |\n|---|---|\n| `Ini *ini_load(const char *path)` | Config, or `NULL` if the file can't be opened |\n| `const char *ini_get(Ini *cfg, const char *key, const char *def)` | Value for `key`, or `def` if missing |\n| `int ini_get_int(Ini *cfg, const char *key, int def)` | Value as an int, or `def` if missing or not a whole number (e.g. `\"abc\"`, `\"12x\"`, `\"1.5\"`) |\n| `void ini_free(Ini *cfg)` | Frees the config (safe on `NULL`) |\n\n### Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");          // NULL if file can't be opened\nif (cfg == NULL) { /* handle error */ }\n\nconst char *name = ini_get(cfg, \"name\", \"default\");\nint port = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\n### Behaviour\n\n- Blank lines and lines starting with `#` are ignored.\n- Spaces/tabs around the key and value are trimmed.\n- Split only on the first `=`, so values may contain `=`.\n- Values have no length limit.\n- Repeated keys: last one wins.\n- `ini_get` returns a string owned by `cfg` — don't free it."
+}

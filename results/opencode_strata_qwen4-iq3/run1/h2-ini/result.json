@@ -1,0 +1,87 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 12,
+ "tokens": 18824,
+ "peak_context": 28554,
+ "compacted": 0,
+ "wall": 169,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `ini.h` is in `/work` (main.c untouched). Everything is `static inline`, so you can `#include \"ini.h\"` in as many `.c` files as you want — no linker conflicts, no \"define it in one file\" boilerplate, and no unused-function warnings even if a file only uses one function. Needs C99+ (works in C++ too).\n\nTested: compiles clean with `-Wall -Wextra -Werror -pedantic` under C99, C11, and C++17; all behavior tests pass; ASan/UBSan/LSan clean (no leaks, no UB); two `.c` files including the header link fine.\n\n## The functions\n\n| Function | What it does |\n|---|---|\n| `Ini *ini_load(const char *path)` | Reads and parses the file. Returns `NULL` if it can't be opened/read. An empty file gives a valid empty `Ini`. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Returns the value for `key`, or `def` if the key is missing. The returned pointer belongs to `cfg` — valid until `ini_free(cfg)`, don't free it. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Same, but parses a decimal int (optional `+`/`-`). Returns `def` if the key is missing, the value isn't a plain integer (`abc`, `0x10`, empty), or it overflows `int`. |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe to call with `NULL`. After this, don't use `cfg` or anything `ini_get` returned. |\n\n## How to use\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) {\n    /* file could not be opened */\n    return 1;\n}\n\nconst char *name = ini_get(cfg, \"name\", \"anonymous\");  /* text or default   */\nint ports       = ini_get_int(cfg, \"ports\", 5);        /* int or default     */\n\nini_free(cfg);\n```\n\nExample `file.ini`:\n\n```ini\n# comment (and blank lines are ignored, even with leading spaces)\nname    =    Alice        # spaces around key/value ignored\nport = 8080\nurl = http://x.com/a=b=c  # value splits at the FIRST '=', so '=' inside is kept\ndup = one\ndup = two                 # repeated key: last one wins (\"two\")\n```\n\n## Parsing rules (as implemented)\n\n- Lines are split at the **first** `=`; everything after it (trimmed) is the value — any length, may contain `=`, may be empty (`key =` → `\"\"`).\n- Blank lines and lines whose first non-space char is `#` are skipped.\n- Leading/trailing spaces and tabs around key and value are stripped; spaces *inside* the value are kept.\n- Keys are case sensitive (`NAME` ≠ `name`).\n- Lines without an `=`, and lines with an empty key (`= value`), are ignored.\n- One caveat worth knowing: a `#` *inside* a value is **not** treated as a comment — the whole rest of the line is the value (e.g. `port = 8080 # note` → value is `\"8080 # note\"`, and `ini_get_int` on it returns the default). Say the word if you'd rather have inline comments stripped."
+}

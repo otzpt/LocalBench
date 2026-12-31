@@ -1,0 +1,89 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "instructions": "/tmp/claude-1000/s/242659075609/scratchpad/CLAUDE.pre-opus56.md"
+ },
+ "end": "done",
+ "steps": 28,
+ "tokens": 44204,
+ "peak_context": 70114,
+ "compacted": 0,
+ "wall": 448,
+ "passed": 17,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   false
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `scores.h` is in `/work` (header-only, `main.c` untouched). I built it, then ran it under a test harness and ASan/UBSan, which caught one real bug in my first draft: the insert-shift loop read `scores[-1]` (out of bounds) on the second add. Fixed and re-verified clean.\n\nObserved verification: gcc C99/C11 `-pedantic -Werror`, clang C99, ASan+UBSan, and a two-`.c`-file link test (proves the header-only / multiple-TU requirement) all pass.\n\n## Functions\n\n| Function | Returns | Behavior |\n|---|---|---|\n| `hs_init(&s)` | void | Resets the table to empty. Call this first. |\n| `hs_add(&s, name, score)` | `1..10` or `0` | Inserts keeping highest first. On a tie the older entry stays ahead. Returns the 1-based position, or `0` if the table is full and the score does not beat (or tie) the lowest. Name is cut to the first 15 chars; spaces kept; control chars (bytes < 32) become spaces. |\n| `hs_count(&s)` | `int` | Number of entries (0..10). |\n| `hs_name(&s, i)` | `const char*` | Name at index `i` (0-based), or `NULL` if out of range. |\n| `hs_score(&s, i)` | `int` | Score at index `i` (0-based), or `0` if out of range. |\n| `hs_save(&s, \"file\")` | `1` or `0` | Writes one `score name` line per entry. `0` on bad path / write failure. |\n| `hs_load(&s, \"file\")` | `1` or `0` | Reads the file. `0` if it can't be opened (table left untouched, so init-then-load-missing stays empty). Bad lines are skipped, so a broken file never crashes. |\n\n## Usage\n\n```c\n#include \"scores.h\"\n\nScores s;\nhs_init(&s);\nhs_load(&s, \"scores.dat\");          // 0 if no file -> table stays empty\n\nint pos = hs_add(&s, \"player name\", 120);\nif (pos > 0) {\n    // made the top 10, pos is the rank (1 = best)\n}\nhs_save(&s, \"scores.dat\");\n\nfor (int i = 0; i < hs_count(&s); i++)\n    printf(\"%d. %s - %d\\n\", i + 1, hs_name(&s, i), hs_score(&s, i));\n```\n\n## Notes worth knowing\n\n- Requires C99 or newer (uses `for (int ...)` declarations).\n- The save file is plain text, one `score name` line per entry, so it is human-readable and hand-editable.\n- A score that ties the current lowest while the table is full is rejected (returns `0`), because the older entry keeps its place. This is the tie rule applied consistently.\n- `hs_load` does not clear the table on failure; it just returns `0`. So call `hs_init` first if you want a guaranteed-empty table when the file is missing.\n- Very large numbers in a broken file wrap to some `int` (glibc behavior); they do not crash.\n\nThe test harness lives in `/tmp/opencode/scores-test/` if you want me to drop a `test_scores.c` into your project, say the word."
+}

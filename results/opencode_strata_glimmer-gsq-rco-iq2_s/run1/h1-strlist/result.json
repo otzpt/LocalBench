@@ -1,0 +1,79 @@
+{
+ "model": "opencode:strata-alt/glimmer-gsq-rco-iq2_s",
+ "extra": {},
+ "end": "done",
+ "steps": 7,
+ "tokens": 3600,
+ "peak_context": 10432,
+ "compacted": 0,
+ "wall": 982,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito: criado `strlist.h` (header-only, com funções `static inline`, por isso podes incluir em vários `.c`). Não mex o `main.c`. Testado com um ficheiro temporário em `/tmp`.\n\n### Funções\n\n| Função | Uso |\n|---|---|\n| `sl_init(&l)` | Inicializa uma lista vazia |\n| `sl_add(&l, \"texto\")` | Guarda uma **cópia** da string; devolve `1` se correu bem, `0` se não |\n| `sl_get(&l, i)` | Devolve a string do índice `i`, ou `NULL` se não existe |\n| `sl_remove(&l, i)` | Remove o índice `i`, mantendo a ordem dos outros; devolve `1` ou `0` |\n| `sl_find(&l, \"texto\")` | Devolve o índice da primeira ocorrência, ou `-1` se não existe |\n| `sl_count(&l)` | Devolve o número de elementos |\n| `sl_free(&l)` | Liberta tudo e deixa a lista pronta a usar outra vez, sem novo `sl_init` |\n\n### Exemplo de uso\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"texto\");\nsl_add(&l, \"ola\");\n\nsl_count(&l);          // 2\nsl_get(&l, 0);        // \"texto\"\nsl_find(&l, \"ola\");   // 1\nsl_remove(&l, 0);     // 1, lista fica: [\"ola\"]\n\nsl_free(&l);          // liberta tudo; a lista já pode ser usada outra vez\n```\n\nNota: as strings devolvidas por `sl_get` pertencem à lista — não as libertes com `free`; usa `sl_free` para isso."
+}

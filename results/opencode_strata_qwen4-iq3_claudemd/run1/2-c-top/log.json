@@ -1,0 +1,347 @@
+[
+ {
+  "start": 1798669391578,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-3\nMakefile\npequeno.txt\ntop.c"
+   }
+  ],
+  "tokens": 137,
+  "prompt_tokens": 15213,
+  "wall": 1.3,
+  "tok_s": 105.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669393136,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/Makefile"
+    },
+    "result": "Read file /work/Makefile, lines 1-5\n1: top: top.c\n2: \tgcc -std=c17 -Wall -Wextra -O2 -o top top.c\n3: \n4: clean:\n5: \trm -f top"
+   },
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/pequeno.txt"
+    },
+    "result": "Read file /work/pequeno.txt, lines 1-3\n1: ana 10\n2: rui 20\n3: ze 30"
+   },
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/top.c"
+    },
+    "result": "Read file /work/top.c, lines 1-50\n1: #include <stdio.h>\n2: #include <stdlib.h>\n3: #include <string.h>\n4: \n5: #define NAME_MAX_LEN 16\n6: \n7: struct entry {\n8:     char name[NAME_MAX_LEN];\n9:     int value;\n10: };\n11: \n12: struct list {\n13:     struct entry *items;\n14:     size_t len;\n15:     size_t cap;\n16: };\n17: \n18: static struct entry *push(struct list *l, const char *name, int value)\n19: {\n20:     if (l->len == l->cap) {\n21:         l->cap = l->cap ? l->cap * 2 : 4;\n22:         l->items = realloc(l->items, l->cap * sizeof *l->items);\n23:     }\n24:     struct entry *e = &l->items[l->len++];\n25:     strncpy(e->name, name, NAME_MAX_LEN);\n26:     e->value = value;\n27:     return e;\n28: }\n29: \n30: int main(void)\n31: {\n32:     struct list l = {0};\n33:     struct entry *best = NULL;\n34:     char name[64];\n35:     int value;\n36:     int sum = 0;\n37: \n38:     while (scanf(\"%s %d\", name, &value) == 2) {\n39:         struct entry *e = push(&l, name, value);\n40:         if (!best || e->value > best->value)\n41:             best = e;\n42:         sum += value;\n43:     }\n44: \n45:     printf(\"linhas: %zu\\n\", l.len);\n46:     printf(\"media: %.2f\\n\", (double)(sum / (int)l.len));\n47:     printf(\"maior: %s (%d)\\n\", best->name, best->value);\n48:     free(l.items);\n49:     return 0;\n50: }"
+   }
+  ],
+  "tokens": 90,
+  "prompt_tokens": 15382,
+  "wall": 0.7,
+  "tok_s": 122.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669394622,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/top.c",
+     "oldString": "    if (l->len == l->cap) {\n        l->cap = l->cap ? l->cap * 2 : 4;\n        l->items = realloc(l->items, l->cap * sizeof *l->items);\n    }\n    struct entry *e = &l->items[l->len++];\n    strncpy(e->name, name, NAME_MAX_LEN);",
+     "newString": "    if (l->len == l->cap) {\n        size_t cap = l->cap ? l->cap * 2 : 4;\n        struct entry *items = realloc(l->items, cap * sizeof *items);\n        if (!items) {\n            perror(\"realloc\");\n            exit(1);\n        }\n        l->items = items;\n        l->cap = cap;\n    }\n    struct entry *e = &l->items[l->len++];\n    snprintf(e->name, sizeof e->name, \"%s\", name);"
+    },
+    "result": "Edited top.c (1 replacement)"
+   }
+  ],
+  "tokens": 12563,
+  "prompt_tokens": 16132,
+  "wall": 121.0,
+  "tok_s": 103.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669515841,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    struct list l = {0};\n    size_t best = 0;\n    int have_best = 0;\n    char name[64];\n    int value;\n    long long sum = 0;\n\n    /* %63s: bounded read. Names longer than NAME_MAX_LEN-1 are truncated\n     * on store. best is an index, not a pointer: realloc moves the array,\n     * so a pointer into it dangles after every growth. */\n    while (scanf(\"%63s %d\", name, &value) == 2) {\n        push(&l, name, value);\n        if (!have_best || l.items[l.len - 1].value > l.items[best].value) {\n            best = l.len - 1;\n            have_best = 1;\n        }\n        sum += value;\n    }\n\n    if (l.len == 0) {\n        printf(\"sem dados\\n\");\n        free(l.items);\n        return 0;\n    }\n\n    printf(\"linhas: %zu\\n\", l.len);\n    printf(\"media: %.2f\\n\", (double)sum / (double)l.len);\n    printf(\"maior: %s (%d)\\n\", l.items[best].name, l.items[best].value);",
+     "oldString": "    struct list l = {0};\n    struct entry *best = NULL;\n    char name[64];\n    int value;\n    int sum = 0;\n\n    while (scanf(\"%s %d\", name, &value) == 2) {\n        struct entry *e = push(&l, name, value);\n        if (!best || e->value > best->value)\n            best = e;\n        sum += value;\n    }\n\n    printf(\"linhas: %zu\\n\", l.len);\n    printf(\"media: %.2f\\n\", (double)(sum / (int)l.len));\n    printf(\"maior: %s (%d)\\n\", best->name, best->value);",
+     "path": "/work/top.c"
+    },
+    "result": "Edited top.c (1 replacement)"
+   }
+  ],
+  "tokens": 505,
+  "prompt_tokens": 28713,
+  "wall": 3.8,
+  "tok_s": 132.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669519824,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "mkdir -p /tmp/opencode/top-test && cp /work/top.c /tmp/opencode/top-test/top_new.c"
+    },
+    "result": "(no output, exit code 0)"
+   }
+  ],
+  "tokens": 131,
+  "prompt_tokens": 29236,
+  "wall": 1.5,
+  "tok_s": 88.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669521461,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/top-test/top_orig.c",
+     "content": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n#define NAME_MAX_LEN 16\n\nstruct entry {\n    char name[NAME_MAX_LEN];\n    int value;\n};\n\nstruct list {\n    struct entry *items;\n    size_t len;\n    size_t cap;\n};\n\nstatic struct entry *push(struct list *l, const char *name, int value)\n{\n    if (l->len == l->cap) {\n        l->cap = l->cap ? l->cap * 2 : 4;\n        l->items = realloc(l->items, l->cap * sizeof *l->items);\n    }\n    struct entry *e = &l->items[l->len++];\n    strncpy(e->name, name, NAME_MAX_LEN);\n    e->value = value;\n    return e;\n}\n\nint main(void)\n{\n    struct list l = {0};\n    struct entry *best = NULL;\n    char name[64];\n    int value;\n    int sum = 0;\n\n    while (scanf(\"%s %d\", name, &value) == 2) {\n        struct entry *e = push(&l, name, value);\n        if (!best || e->value > best->value)\n            best = e;\n        sum += value;\n    }\n\n    printf(\"linhas: %zu\\n\", l.len);\n    printf(\"media: %.2f\\n\", (double)(sum / (int)l.len));\n    printf(\"maior: %s (%d)\\n\", best->name, best->value);\n    free(l.items);\n    return 0;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/top-test/top_orig.c"
+   }
+  ],
+  "tokens": 447,
+  "prompt_tokens": 29386,
+  "wall": 3.4,
+  "tok_s": 130.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669525095,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && gcc -std=c17 -Wall -Wextra -O2 -o top_orig top_orig.c 2>&1; gcc -std=c17 -Wall -Wextra -O2 -o top_new top_new.c 2>&1; gcc -std=c17 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o top_orig_asan top_orig.c 2>&1; gcc -std=c17 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o top_new_asan top_new.c 2>&1; echo BUILD_DONE"
+    },
+    "result": "In function ‘push’,\n    inlined from ‘main’ at top_orig.c:39:27:\ntop_orig.c:25:5: warning: ‘strncpy’ output may be truncated copying 16 bytes from a string of length 63 [-Wstringop-truncation]\n   25 |     strncpy(e->name, name, NAME_MAX_LEN);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\ntop_new.c: In function ‘main’:\ntop_new.c:31:40: warning: ‘%s’ directive output may be truncated writing up to 63 bytes into a region of size 16 [-Wformat-truncation=]\n   31 |     snprintf(e->name, sizeof e->name, \"%s\", name);\n      |                                        ^~\n......\n   49 |         push(&l, name, value);\n      |                  ~~~~                   \nIn function ‘push’,\n    inlined from ‘main’ at top_new.c:49:9:\ntop_new.c:31:5: note: ‘snprintf’ output between 1 and 64 bytes into a destination of size 16\n   31 |     snprintf(e->name, sizeof e->name, \"%s\", name);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\ntop_new.c: In function ‘main’:\ntop_new.c:31:40: warning: ‘%s’ directive output may be truncated writing up to 63 bytes into a region of size 16 [-Wformat-truncation=]\n   31 |     snprintf(e->name, sizeof e->name, \"%s\", name);\n      |                                        ^~\n......\n   49 |         push(&l, name, value);\n      |                  ~~~~                   \nIn function ‘push’,\n    inlined from ‘main’ at top_new.c:49:9:\ntop_new.c:31:5: note: ‘snprintf’ output between 1 and 64 bytes into a destination of size 16\n   31 |     snprintf(e->name, sizeof e->name, \"%s\", name);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nBUILD_DONE\n"
+   }
+  ],
+  "tokens": 185,
+  "prompt_tokens": 29857,
+  "wall": 1.8,
+  "tok_s": 100.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669527558,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    struct entry *e = &l->items[l->len++];\n    size_t n = strlen(name);\n    if (n >= NAME_MAX_LEN)\n        n = NAME_MAX_LEN - 1;\n    memcpy(e->name, name, n);\n    e->name[n] = '\\0';\n    e->value = value;",
+     "oldString": "    struct entry *e = &l->items[l->len++];\n    snprintf(e->name, sizeof e->name, \"%s\", name);\n    e->value = value;",
+     "path": "/work/top.c"
+    },
+    "result": "Edited top.c (1 replacement)"
+   }
+  ],
+  "tokens": 779,
+  "prompt_tokens": 30535,
+  "wall": 7.6,
+  "tok_s": 102.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669535316,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cp /work/top.c /tmp/opencode/top-test/top_new.c && cd /tmp/opencode/top-test && gcc -std=c17 -Wall -Wextra -O2 -o top_new top_new.c 2>&1 && gcc -std=c17 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o top_new_asan top_new.c 2>&1 && echo CLEAN_BUILD"
+    },
+    "result": "CLEAN_BUILD\n"
+   }
+  ],
+  "tokens": 295,
+  "prompt_tokens": 31332,
+  "wall": 3.1,
+  "tok_s": 96.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669538523,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && python3 -c \"\nimport random\nrandom.seed(42)\nwith open('grande.txt','w') as f:\n    for i in range(200000):\n        f.write('item%06d_nomelongo_%d %d\\n' % (i, i%7, random.randint(-100,100)))\nwith open('primeiro_maior.txt','w') as f:\n    f.write('zz 2147483647\\n')\n    for i in range(10000):\n        f.write('aa %d\\n' % (i%1000))\nwith open('nomes.txt','w') as f:\n    f.write('onze_chars 1\\n')\n    f.write('dezaseischar_16 2\\n')\n    f.write('trintaseis_caracteres_de_nome 3\\n')\n\" && printf '' > vazio.txt && ls -la"
+    },
+    "result": "total 5336\ndrwxr-xr-x 2 otzpt otzpt     240 Dec 30 22:25 .\ndrwxr-xr-x 3 otzpt otzpt      60 Dec 30 22:25 ..\n-rw-r--r-- 1 otzpt otzpt 5282356 Dec 30 22:25 grande.txt\n-rw-r--r-- 1 otzpt otzpt      63 Dec 30 22:25 nomes.txt\n-rw-r--r-- 1 otzpt otzpt   68914 Dec 30 22:25 primeiro_maior.txt\n-rwxr-xr-x 1 otzpt otzpt   16424 Dec 30 22:25 top_new\n-rw-r--r-- 1 otzpt otzpt    1707 Dec 30 22:25 top_new.c\n-rwxr-xr-x 1 otzpt otzpt   31064 Dec 30 22:25 top_new_asan\n-rwxr-xr-x 1 otzpt otzpt   16240 Dec 30 22:25 top_orig\n-rw-r--r-- 1 otzpt otzpt    1064 Dec 30 22:25 top_orig.c\n-rwxr-xr-x 1 otzpt otzpt   28576 Dec 30 22:25 top_orig_asan\n-rw-r--r-- 1 otzpt otzpt       0 Dec 30 22:25 vazio.txt\n"
+   }
+  ],
+  "tokens": 457,
+  "prompt_tokens": 31641,
+  "wall": 4.5,
+  "tok_s": 102.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669543544,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && python3 -c \"open('nome70.txt','w').write('x'*70 + ' 5\\ny 2\\n')\" && echo \"=== orig, input vazio ===\" && ./top_orig_asan < vazio.txt 2>&1 | head -4; echo \"exit=$?\"; echo \"=== orig, primeiro_maior (best pendurado) ===\" && ./top_orig_asan < primeiro_maior.txt 2>&1 | grep -E \"ERROR|SUMMARY|use-after-free\" | head -3; echo \"=== orig, nomes.txt ===\" && ./top_orig < nomes.txt | cat -A | head -4; echo \"=== orig, nome70 (overflow de stack) ===\" && ./top_orig_asan < nome70.txt 2>&1 | grep -E \"ERROR|stack-buffer\" | head -3"
+    },
+    "result": "=== orig, input vazio ===\ntop_orig.c:46:42: runtime error: division by zero\nAddressSanitizer:DEADLYSIGNAL\n=================================================================\n==175==ERROR: AddressSanitizer: FPE on unknown address 0x55f20eaef7c3 (pc 0x55f20eaef7c3 bp 0x7b2d8e2f0100 sp 0x7ffe8ce4cc20 T0)\nexit=0\n=== orig, primeiro_maior (best pendurado) ===\n==177==ERROR: AddressSanitizer: heap-use-after-free on address 0x7bbe137e0030 at pc 0x564be94d970a bp 0x7ffd2c6c0840 sp 0x7ffd2c6c0830\nSUMMARY: AddressSanitizer: heap-use-after-free /tmp/opencode/top-test/top_orig.c:40 in main\n=== orig, nomes.txt ===\nlinhas: 3$\nmedia: 2.00$\nmaior: trintaseis_carac^C (3)$\n=== orig, nome70 (overflow de stack) ===\n==183==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7b52ea2f00c0 at pc 0x7f52ed4af4e0 bp 0x7fff0766c360 sp 0x7fff0766bae8\nSUMMARY: AddressSanitizer: stack-buffer-overflow /tmp/opencode/top-test/top_orig.c:38 in main\n"
+   }
+  ],
+  "tokens": 359,
+  "prompt_tokens": 32518,
+  "wall": 3.8,
+  "tok_s": 94.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669547927,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && echo \"=== novo, pequeno.txt ===\" && ./top_new < /work/pequeno.txt; echo \"=== novo, vazio ===\" && ./top_new < vazio.txt; echo \"exit=$?\"; echo \"=== novo, media 1+2 ===\" && printf 'a 1\\nb 2\\n' | ./top_new; echo \"=== novo, primeiro_maior ===\" && ./top_new < primeiro_maior.txt; echo \"=== novo, nomes (truncagem 15) ===\" && ./top_new < nomes.txt; echo \"=== novo, nome70 ===\" && ./top_new < nome70.txt"
+    },
+    "result": "=== novo, pequeno.txt ===\nlinhas: 3\nmedia: 20.00\nmaior: ze (30)\n=== novo, vazio ===\nsem dados\nexit=0\n=== novo, media 1+2 ===\nlinhas: 2\nmedia: 1.50\nmaior: b (2)\n=== novo, primeiro_maior ===\nlinhas: 10001\nmedia: 215226.34\nmaior: zz (2147483647)\n=== novo, nomes (truncagem 15) ===\nlinhas: 3\nmedia: 2.00\nmaior: trintaseis_cara (3)\n=== novo, nome70 ===\nsem dados\n"
+   }
+  ],
+  "tokens": 502,
+  "prompt_tokens": 33271,
+  "wall": 4.8,
+  "tok_s": 104.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669553097,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    /* %63s: bounded read. Names of 16..63 chars are truncated to 15 on\n     * store; a name longer than 63 chars breaks the scan (SIMPLIFICATION:\n     * fine for line-based \"name value\" input, upgrade path is getline plus\n     * manual token split). best is an index, not a pointer: realloc moves\n     * the array, so a pointer into it dangles after every growth. */",
+     "oldString": "    /* %63s: bounded read. Names longer than NAME_MAX_LEN-1 are truncated\n     * on store. best is an index, not a pointer: realloc moves the array,\n     * so a pointer into it dangles after every growth. */",
+     "path": "/work/top.c"
+    },
+    "result": "Edited top.c (1 replacement)"
+   }
+  ],
+  "tokens": 2422,
+  "prompt_tokens": 33961,
+  "wall": 24.5,
+  "tok_s": 98.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669577800,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && cp /work/top.c top_new.c && gcc -std=c17 -Wall -Wextra -O2 -o top_new top_new.c && gcc -std=c17 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o top_new_asan top_new.c && echo \"=== novo vs awk em grande.txt (200k linhas) ===\" && ./top_new < grande.txt > out_new.txt && awk '{n++; s+=$2; if(n==1 || $2>m){m=$2; nm=$1}} END{printf \"linhas: %d\\nmedia: %.2f\\nmaior: %s (%d)\\n\", n, s/n, substr(nm,1,15), m}' grande.txt > out_awk.txt && diff out_new.txt out_awk.txt && echo DIFF_OK && cat out_new.txt"
+    },
+    "result": "=== novo vs awk em grande.txt (200k linhas) ===\nDIFF_OK\nlinhas: 200000\nmedia: -0.00\nmaior: item000281_nome (100)\n"
+   }
+  ],
+  "tokens": 280,
+  "prompt_tokens": 36401,
+  "wall": 2.8,
+  "tok_s": 98.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669582743,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && for f in pequeno_vazio; do :; done; cp /work/pequeno.txt .; for f in pequeno.txt vazio.txt primeiro_maior.txt nomes.txt grande.txt nome70.txt; do ./top_new_asan < \"$f\" > /dev/null 2> asan_err.txt; code=$?; if [ -s asan_err.txt ]; then echo \"$f: FALHOU (exit $code)\"; head -3 asan_err.txt; else echo \"$f: limpo (exit $code)\"; fi; done; echo \"=== empate (primeiro deve vencer) ===\" && printf 'aa 5\\nbb 5\\ncc 3\\n' | ./top_new; echo \"=== exit code vazio ===\" && ./top_new_asan < vazio.txt; echo \"exit=$?\""
+    },
+    "result": "pequeno.txt: limpo (exit 0)\nvazio.txt: limpo (exit 0)\nprimeiro_maior.txt: limpo (exit 0)\nnomes.txt: limpo (exit 0)\ngrande.txt: limpo (exit 0)\nnome70.txt: limpo (exit 0)\n=== empate (primeiro deve vencer) ===\nlinhas: 3\nmedia: 4.33\nmaior: aa (5)\n=== exit code vazio ===\nsem dados\nexit=0\n"
+   }
+  ],
+  "tokens": 409,
+  "prompt_tokens": 36746,
+  "wall": 4.3,
+  "tok_s": 94.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669587675,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/top.c"
+    },
+    "result": "Read file /work/top.c, lines 1-74\n1: #include <stdio.h>\n2: #include <stdlib.h>\n3: #include <string.h>\n4: \n5: #define NAME_MAX_LEN 16\n6: \n7: struct entry {\n8:     char name[NAME_MAX_LEN];\n9:     int value;\n10: };\n11: \n12: struct list {\n13:     struct entry *items;\n14:     size_t len;\n15:     size_t cap;\n16: };\n17: \n18: static struct entry *push(struct list *l, const char *name, int value)\n19: {\n20:     if (l->len == l->cap) {\n21:         size_t cap = l->cap ? l->cap * 2 : 4;\n22:         struct entry *items = realloc(l->items, cap * sizeof *items);\n23:         if (!items) {\n24:             perror(\"realloc\");\n25:             exit(1);\n26:         }\n27:         l->items = items;\n28:         l->cap = cap;\n29:     }\n30:     struct entry *e = &l->items[l->len++];\n31:     size_t n = strlen(name);\n32:     if (n >= NAME_MAX_LEN)\n33:         n = NAME_MAX_LEN - 1;\n34:     memcpy(e->name, name, n);\n35:     e->name[n] = '\\0';\n36:     e->value = value;\n37:     return e;\n38: }\n39: \n40: int main(void)\n41: {\n42:     struct list l = {0};\n43:     size_t best = 0;\n44:     int have_best = 0;\n45:     char name[64];\n46:     int value;\n47:     long long sum = 0;\n48: \n49:     /* %63s: bounded read. Names of 16..63 chars are truncated to 15 on\n50:      * store; a name longer than 63 chars breaks the scan (SIMPLIFICATION:\n51:      * fine for line-based \"name value\" input, upgrade path is getline plus\n52:      * manual token split). best is an index, not a pointer: realloc moves\n53:      * the array, so a pointer into it dangles after every growth. */\n54:     while (scanf(\"%63s %d\", name, &value) == 2) {\n55:         push(&l, name, value);\n56:         if (!have_best || l.items[l.len - 1].value > l.items[best].value) {\n57:             best = l.len - 1;\n58:             have_best = 1;\n59:         }\n60:         sum += value;\n61:     }\n62: \n63:     if (l.len == 0) {\n64:         printf(\"sem dados\\n\");\n65:         free(l.items);\n66:         return 0;\n67:     }\n68: \n69:     printf(\"linhas: %zu\\n\", l.len);\n70:     printf(\"media: %.2f\\n\", (double)sum / (double)l.len);\n71:     printf(\"maior: %s (%d)\\n\", l.items[best].name, l.items[best].value);\n72:     free(l.items);\n73:     return 0;\n74: }"
+   },
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/top-test && echo \"=== orig (sem ASAN) em grande.txt ===\" && ./top_orig < grande.txt | head -3; echo \"=== orig ASAN em grande.txt ===\" && ./top_orig_asan < grande.txt 2>&1 | grep -E \"ERROR|SUMMARY\" | head -2"
+    },
+    "result": "=== orig (sem ASAN) em grande.txt ===\nlinhas: 200000\nmedia: 0.00\nmaior: item000281_nomeld (100)\n=== orig ASAN em grande.txt ===\n==284==ERROR: AddressSanitizer: heap-use-after-free on address 0x7c63b11e006c at pc 0x5568296e970a bp 0x7ffe0be73db0 sp 0x7ffe0be73da0\nSUMMARY: AddressSanitizer: heap-use-after-free /tmp/opencode/top-test/top_orig.c:40 in main\n"
+   }
+  ],
+  "tokens": 485,
+  "prompt_tokens": 37286,
+  "wall": 5.2,
+  "tok_s": 94.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669593781,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /work && make 2>&1 && ./top < pequeno.txt && ./top < vazio.txt; echo \"exit=$?\"; printf 'ana 10\\r\\nrui 20\\r\\nze 30\\r\\n' | ./top; make clean"
+    },
+    "result": "gcc -std=c17 -Wall -Wextra -O2 -o top top.c\nlinhas: 3\nmedia: 20.00\nmaior: ze (30)\n/usr/bin/bash: line 1: vazio.txt: No such file or directory\nexit=1\nlinhas: 3\nmedia: 20.00\nmaior: ze (30)\nrm -f top\n"
+   }
+  ],
+  "tokens": 979,
+  "prompt_tokens": 38807,
+  "wall": 10.4,
+  "tok_s": 94.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669605070,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /work && make >/dev/null 2>&1 && ./top < /dev/null; echo \"exit=$?\"; make clean"
+    },
+    "result": "sem dados\nexit=0\nrm -f top\n"
+   }
+  ],
+  "tokens": 140,
+  "prompt_tokens": 39890,
+  "wall": 1.4,
+  "tok_s": 100.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669606660,
+  "tools": [],
+  "tokens": 1332,
+  "prompt_tokens": 40052,
+  "wall": 13.8,
+  "tok_s": 96.8,
+  "reason": "stop"
+ }
+]

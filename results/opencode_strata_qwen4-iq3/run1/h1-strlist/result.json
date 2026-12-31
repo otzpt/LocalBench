@@ -1,0 +1,79 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 8,
+ "tokens": 9931,
+ "peak_context": 16646,
+ "compacted": 0,
+ "wall": 95,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. Criei só o `/work/strlist.h` (o `main.c` não foi tocado). Como vais incluir o header em vários `.c`, todas as funções são `static inline` — assim não há erros de símbolos duplicados na ligação. Testei com dois ficheiros a incluir o header, com `-Wall -Wextra -Werror` e com AddressSanitizer/UBSan: tudo passa.\n\n## Funções\n\n| Função | O que faz | Devolve |\n|---|---|---|\n| `sl_init(&l)` | Prepara a lista (vazia). Não faz malloc. | — |\n| `sl_add(&l, s)` | Guarda uma **cópia** de `s` (podes mudar/libertar o original depois). A lista cresce sozinha. | `1` ok, `0` se falhou (`s == NULL` ou falta memória) |\n| `sl_get(&l, i)` | String na posição `i`. | `const char *` ou `NULL` se `i` não existe |\n| `sl_remove(&l, i)` | Remove `i` e desloca as restantes mantendo a ordem. | `1` ou `0` se `i` não existe |\n| `sl_find(&l, s)` | Procura por comparação exata. | índice (`long`) ou `-1` |\n| `sl_count(&l)` | Tamanho da lista. | `size_t` |\n| `sl_free(&l)` | Liberta tudo e **deixa a lista pronta a usar outra vez** (como após `sl_init`). | — |\n\n## Como usar\n\n```c\n#include \"strlist.h\"\n#include <stdio.h>\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");\nsl_add(&l, \"mundo\");\n\nprintf(\"%zu strings\\n\", sl_count(&l));        /* 2 */\nprintf(\"%s\\n\", sl_get(&l, 0));                /* ola */\nprintf(\"%ld\\n\", sl_find(&l, \"mundo\"));        /* 1 */\nprintf(\"%ld\\n\", sl_find(&l, \"adeus\"));        /* -1 */\n\nsl_remove(&l, 0);                             /* fica so \"mundo\" */\n\nsl_free(&l);                                  /* ja podes sl_init(&l) outra vez */\n```\n\nCompilar: `gcc -Wall -Wextra main.c` — não precisas de compilar nada à parte, o header basta.\n\nNotas rápidas:\n- `sl_get` devolve `const char *`, ou seja, não modifiques o que vem da lista.\n- `sl_find` devolve `long` para poder dar `-1`; compara diretamente com `-1`.\n- Se um `sl_add` devolver `0`, a lista fica inalterada (sem fugas de memória)."
+}

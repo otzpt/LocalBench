@@ -1,0 +1,1 @@
+este programa lê linhas "nome valor" do stdin e mostra quantas sao, a media e o nome com o maior valor. com ficheiros pequenos parece bem mas com os grandes às vezes crasha ou mostra lixo no nome. arranja isso e vê se há mais algum problema. se o input vier vazio tem de mostrar so "sem dados" e sair com 0. o formato do resto do output n pode mudar

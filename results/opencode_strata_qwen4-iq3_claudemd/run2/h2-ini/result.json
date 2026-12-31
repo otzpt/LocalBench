@@ -1,0 +1,89 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "instructions": "/home/otzpt/.claude/CLAUDE.md"
+ },
+ "end": "done",
+ "steps": 14,
+ "tokens": 15980,
+ "peak_context": 34956,
+ "compacted": 0,
+ "wall": 152,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `/work/ini.h` is the library, your `main.c` is untouched.\n\n**Verified:** compiled clean with `-Wall -Wextra -Werror` under `-std=c99/c11/c17/gnu11`, all behavior checks pass, and ASan+UBSan report no errors or leaks. Tests are in `/tmp/opencode/ini-test/` if you want to look (they include your header from two separate `.c` files, which is the multi-include case).\n\n## Functions\n\n| Function | Returns |\n|---|---|\n| `Ini *ini_load(const char *path)` | Parsed config, or `NULL` if the file can't be opened (or memory runs out) |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | The value text, or `def` if the key is missing. Also safe if `cfg` is `NULL` |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Value parsed as int, or `def` if missing, not a number, or out of int range |\n| `void ini_free(Ini *cfg)` | Frees everything. `NULL` is a no-op |\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nint main(void)\n{\n    Ini *cfg = ini_load(\"file.ini\");\n    if (cfg == NULL) {\n        /* file missing: use defaults or exit, your choice */\n    }\n\n    const char *name  = ini_get(cfg, \"name\", \"anonymous\");\n    int level         = ini_get_int(cfg, \"level\", 5);\n\n    ini_free(cfg);\n    return 0;\n}\n```\n\nNotes:\n\n- Include `ini.h` in every `.c` that uses it. All functions are `static`, so including it in several files causes no duplicate symbol errors.\n- Parsing rules: blank lines skipped, `#` comments skipped (leading spaces allowed), spaces/tabs around key and value stripped, key ends at the first `=` so values can contain `=`, repeated keys keep the last value, lines without `=` are ignored, values can be any length.\n- An empty value (`key =`) is stored as an empty string: `ini_get` returns `\"\"`, `ini_get_int` returns the default.\n- `ini_get` returns a pointer into the config; it stays valid until `ini_free`. If you need it after freeing, copy it with `strdup`."
+}

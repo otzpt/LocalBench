@@ -1,0 +1,81 @@
+{
+ "model": "qwen4:35b-a3b-q4_K_M",
+ "extra": {
+  "num_thread": 8
+ },
+ "end": "done",
+ "steps": 9,
+ "tokens": 4559,
+ "peak_context": 5854,
+ "compacted": 0,
+ "wall": 156,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Está feito. Criei só o **`strlist.h`** (não toquei no `main.c`) e testei: compila com `-Wall -Wextra`, funciona incluído em dois `.c` ao mesmo tempo (tudo é `static inline`, sem simbolos duplicados), e o testevalidou add/get/remove/find/count/free, ordem após remoção, reuso após free e segurança com `NULL`.\n\n## As funções\n\nTodas assumem `StrList l;` declarado. `sl_init` não é obrigatório se o `StrList` estiver a zero (ex: `{}` ou `= {0}`), mas chama à vontade — nunca faz mal.\n\n| Função | Assinatura | O que faz |\n|---|---|---|\n| `sl_init` | `void sl_init(StrList *l)` | Prepara/limpa a lista |\n| `sl_add` | `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** de `s` no fim. 1 se correu bem, 0 se `s` é NULL ou falta memória |\n| `sl_get` | `const char *sl_get(const StrList *l, size_t i)` | Apontador interno para a string em `i`, ou NULL se `i` não existe |\n| `sl_remove` | `int sl_remove(StrList *l, size_t i)` | Remove `i` deslocando o resto (ordem mantida). 1 ou 0 |\n| `sl_find` | `long sl_find(const StrList *l, const char *s)` | Índice da primeira ocorrência (`strcmp`), ou -1 |\n| `sl_count` | `size_t sl_count(const StrList *l)` | Nº de strings |\n| `sl_free` | `void sl_free(StrList *l)` | Liberta tudo e deixa a lista pronta a usar outra vez |\n\n## Exemplo de uso\n\n```c\n#include \"strlist.h\"\n\nStrList l;\nsl_init(&l);\n\nsl_add(&l, \"ola\");                  /* 1 */\nsl_add(&l, \"mundo\");\n\nprintf(\"%zu\\n\", sl_count(&l));      /* 2 */\nputs(sl_get(&l, 0));                /* ola */\nprintf(\"%ld\\n\", sl_find(&l, \"mundo\")); /* 1 */\n\nsl_remove(&l, 0);                   /* fica só \"mundo\" */\n\nsl_free(&l);                        /* pronta a reutilizar */\n```\n\nNotas rápidas:\n- `sl_get` devolve `const char *` (apontamento interno, não modifies — faz cópia se quiseres editar).\n- `sl_find` compara com `strcmp`, ou seja distingue maiúsculas/minusculas.\n- O índice de `sl_get`/`sl_remove` é `size_t`; o de `sl_find` é `long` (por causa do -1).\n- Cuidado ao remover dentro de um ciclo `for` com índice fixo — os seguintes deslocam-se uma posição para a esquerda."
+}

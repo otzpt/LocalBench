@@ -70,6 +70,20 @@ The same agent tasks with the system prompt and tools of [Codebreu](https://gith
 | IQ3_XXS, Strata, effort high | 96% | 10 |
 | IQ3_XXS, Strata, effort xhigh | 90% | 15 to 25 |
 
+### Inside the OpenCode agent
+
+`python3 localbench.py run opencode:PROVIDER/MODEL` runs a task inside [OpenCode](https://opencode.ai) (2.6.7) with its own prompt and tools, in the same sandbox, and grades it with the same hidden tests. `--instructions FILE` gives OpenCode an AGENTS.md. Two runs each on the four tasks every setup ran (`2-c-top` and the three `h` tasks, 64 checks):
+
+| Setup | Run 1 | Run 2 | Median tok/s |
+|---|---|---|---|
+| Qwen4 IQ3_XXS, Strata, this repo's harness | 60/64 | 60/64 | 105-110 |
+| Qwen4 IQ3_XXS, Strata, OpenCode | 62/64 | 64/64 | 109-111 |
+| same, OpenCode with a personal instruction file | 62/64 | 63/64 | 104 |
+| same, OpenCode with an older version of that file | 62/64 | 61/64 | 105 |
+| Glimmer 30B IQ2_S (dense), Strata, OpenCode | 60/64 | - | 4 |
+
+The instruction file is the owner's own coding rules and is not in this repo. With two runs per row, the differences between the OpenCode rows are within run-to-run noise. The dense 30B model scored the same as the MoE model but ran at 4 tok/s, because on 8 GB most of a dense model's weights are read from system RAM for every token.
+
 ## Where the speed comes from
 
 Same 8 GB card, same prompts, each setup from a fresh load ([details and raw output](results/speed/)):

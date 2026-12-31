@@ -1,0 +1,71 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 14,
+ "tokens": 26962,
+ "peak_context": 31814,
+ "compacted": 0,
+ "wall": 259,
+ "passed": 14,
+ "total": 14,
+ "checks": [
+  [
+   "slots.py not changed",
+   true
+  ],
+  [
+   "tests pass on the correct code",
+   true
+  ],
+  [
+   "catches: touching intervals",
+   true
+  ],
+  [
+   "catches: unsorted input",
+   true
+  ],
+  [
+   "catches: interval inside another",
+   true
+  ],
+  [
+   "catches: input changed",
+   true
+  ],
+  [
+   "catches: empty duration",
+   true
+  ],
+  [
+   "catches: 1h60m",
+   true
+  ],
+  [
+   "catches: trailing junk",
+   true
+  ],
+  [
+   "catches: gap exactly min_length",
+   true
+  ],
+  [
+   "catches: last gap exactly min_length",
+   true
+  ],
+  [
+   "catches: busy starts before the day",
+   true
+  ],
+  [
+   "catches: busy ends after the day",
+   true
+  ],
+  [
+   "catches: default min_length",
+   true
+  ]
+ ],
+ "final": "Pronto. Criei `test_slots.py` com **42 testes** (unittest), todos a passar, e o `slots.py` não foi tocado.\n\n**O que os testes cobrem, para apanhar bugs futuros:**\n\n**`parse_duration`**\n- Exemplos da docstring + valores só-horas / só-minutos / zero\n- A regra \"minutos < 60 só quando há horas\": `1h60m`, `2h99m`, `0h60m` lançam `ValueError`, mas `90m` sozinho é válido\n- String vazia lança (o regex sozinho aceitaria `\"\"` — o teste fixa a verificação explícita)\n- Rigor de formato: `\"30\"`, `\"1.5h\"`, `\"30m1h\"` (ordem h→m obrigatória), espaços, `\"1h30m45s\"`, etc.\n\n**`merge`**\n- Intervalsos que **tocam** (`(1,2),(2,3)` → `(1,3)`), sobreposição, contenção, duplicados, cadeia de touches\n- Input não ordenado é ordenado; gap de 1 minuto **não** funde\n- Input não é modificado; aceita qualquer iterável (apanha quem trocar `sorted()` por `.sort()`)\n- Intervalsos de duração zero\n\n**`free_slots`**\n- Clamping nas fronteiras do dia: busy que começa antes das 09:00 ou acaba depois das 17:00 (apanha quem remover o `max`/`min`)\n- Busy totalmente fora do dia é ignorado; busy que cobre o dia todo → `[]`\n- `min_length` no limite exato: gap de exatamente `min_length` entra, `min_length - 1` não (off-by-one apanhado)\n- Input não ordenado e sobreposto (apanha quem remover a chamada a `merge()`)\n- Busy de duração zero não cria slots fantasma nem rebenta\n- Input `busy` não é modificado\n\n**Teste randomizado** (seed fixa, 500 casos): compara `free_slots` contra uma implementação de referência minuto-a-minuto — apanha bugs subtis de cursor/clamping que casos escritos à mão não apanham.\n\n**Verificação de que os testes apanham mesmo bugs:** injetei 7 mutações típicas num copy do `slots.py` em /tmp (remover merge, `<=` → `<`, `>=` → `>`, remover clamping, aceitar string vazia, remover a regra dos 60 minutos, mutar o input) — **todas as 7 foram apanhadas**. O `slots.py` original ficou intacto.\n\nCorrer: `python -m unittest test_slots -v`"
+}

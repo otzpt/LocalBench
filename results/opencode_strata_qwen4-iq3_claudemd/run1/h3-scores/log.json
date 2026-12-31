@@ -1,0 +1,204 @@
+[
+ {
+  "start": 1798669950631,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-1\nmain.c"
+   }
+  ],
+  "tokens": 3638,
+  "prompt_tokens": 15356,
+  "wall": 36.8,
+  "tok_s": 98.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669987670,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/main.c"
+    },
+    "result": "Read file /work/main.c, lines 1-6\n1: #include <stdio.h>\n2: \n3: int main(void) {\n4:     puts(\"ola\");\n5:     return 0;\n6: }"
+   }
+  ],
+  "tokens": 93,
+  "prompt_tokens": 19018,
+  "wall": 0.9,
+  "tok_s": 104.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669988999,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/scores.h",
+     "content": "/* scores.h - top 10 high score table, header only.\n *\n * Include this in as many .c files as you want. Every function and type\n * is self-contained (static inline), so nothing collides at link time.\n *\n * Usage:\n *\n *   #include \"scores.h\"\n *\n *   Scores s;\n *   hs_init(&s);\n *   hs_load(&s, \"scores.dat\");          // 1 = loaded, 0 = nothing loaded\n *   int pos = hs_add(&s, \"Player One\", 120);   // 1..10, or 0 if not top 10\n *   hs_save(&s, \"scores.dat\");          // 1 = saved, 0 = failed\n *   for (int i = 0; i < hs_count(&s); i++)\n *       printf(\"%d. %s %lld\\n\", i + 1, hs_name(&s, i), hs_score(&s, i));\n *\n * File format: one entry per line, \"<score> <name>\". Names may contain\n * spaces. Control characters in a name (newline, tab, ...) are replaced\n * with spaces when added, so the file format stays sound.\n */\n\n#ifndef SCORES_H\n#define SCORES_H\n\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n#define HS_MAX      10\n#define HS_NAME_MAX 15\n\ntypedef struct {\n    long long score;\n    char name[HS_NAME_MAX + 1];\n} hs_entry;\n\ntypedef struct {\n    int count;\n    hs_entry e[HS_MAX];\n} Scores;\n\n/* Copy at most HS_NAME_MAX characters, turning control characters into\n * spaces so they cannot break the save file format. */\nstatic inline void hs_copy_name(char *dst, const char *src)\n{\n    int i;\n    for (i = 0; i < HS_NAME_MAX && src[i] != '\\0'; i++) {\n        unsigned char c = (unsigned char)src[i];\n        dst[i] = (c < 0x20u) ? ' ' : (char)c;\n    }\n    dst[i] = '\\0';\n}\n\n/* Reset the table to empty. Call this before hs_add / hs_load. */\nstatic inline void hs_init(Scores *s)\n{\n    if (s != NULL) {\n        s->count = 0;\n        memset(s->e, 0, sizeof s->e);\n    }\n}\n\n/* Insert a score. Returns the position 1..10, or 0 if it did not make\n * the top 10. Highest score first; on a tie the older entry stays\n * ahead of the new one. */\nstatic inline int hs_add(Scores *s, const char *name, long long score)\n{\n    int pos, i;\n\n    if (s == NULL || name == NULL)\n        return 0;\n\n    /* Find the first entry with a strictly lower score. Everything\n     * before pos has a score >= the new one, so ties keep their order\n     * (older entries stay ahead). */\n    pos = 0;\n    while (pos < s->count && s->e[pos].score >= score)\n        pos++;\n\n    if (pos >= HS_MAX)\n        return 0;                /* would land below the whole table */\n\n    if (s->count < HS_MAX) {\n        for (i = s->count; i > pos; i--)\n            s->e[i] = s->e[i - 1];\n    } else {\n        for (i = HS_MAX - 1; i > pos; i--)\n            s->e[i] = s->e[i - 1];   /* last entry is pushed out */\n    }\n\n    s->e[pos].score = score;\n    hs_copy_name(s->e[pos].name, name);\n\n    if (s->count < HS_MAX)\n        s->count++;\n\n    return pos + 1;\n}\n\n/* Number of entries currently in the table (0..10). */\nstatic inline int hs_count(const Scores *s)\n{\n    return (s != NULL) ? s->count : 0;\n}\n\n/* Name at index i (0-based). Returns NULL if i is out of range. */\nstatic inline const char *hs_name(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count)\n        return NULL;\n    return s->e[i].name;\n}\n\n/* Score at index i (0-based). Returns 0 if i is out of range. */\nstatic inline long long hs_score(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count)\n        return 0;\n    return s->e[i].score;\n}\n\n/* Write the table to path, highest first. 1 = ok, 0 = failed. */\nstatic inline int hs_save(const Scores *s, const char *path)\n{\n    FILE *f;\n    int i;\n\n    if (s == NULL || path == NULL)\n        return 0;\n\n    f = fopen(path, \"w\");\n    if (f == NULL)\n        return 0;\n\n    for (i = 0; i < s->count; i++) {\n        if (fprintf(f, \"%lld %s\\n\", s->e[i].score, s->e[i].name) < 0) {\n            fclose(f);\n            return 0;\n        }\n    }\n\n    return (fclose(f) == 0) ? 1 : 0;\n}\n\n/* Read the table from path. 1 = at least one entry loaded, 0 = nothing\n * loaded. A missing file leaves the table empty. Broken or garbage\n * lines are skipped, never crash: only lines of the form\n * \"<score> <name>\" are accepted. The table is empty after a failed\n * load, so load into a fresh table. */\nstatic inline int hs_load(Scores *s, const char *path)\n{\n    FILE *f;\n    char line[512];\n\n    if (s == NULL || path == NULL)\n        return 0;\n\n    s->count = 0;\n\n    f = fopen(path, \"r\");\n    if (f == NULL)\n        return 0;\n\n    while (fgets(line, sizeof line, f) != NULL) {\n        size_t len = strlen(line);\n        char *p, *end;\n        long long score;\n\n        /* Drop the tail of a line longer than the buffer, otherwise\n         * the leftover would be parsed as its own entry. */\n        if (len > 0 && line[len - 1] != '\\n') {\n            int c;\n            while ((c = fgetc(f)) != EOF && c != '\\n')\n                ;\n        }\n\n        p = line;\n        while (*p == ' ' || *p == '\\t')\n            p++;\n        if (*p == '\\0' || *p == '\\n' || *p == '\\r')\n            continue;                    /* blank line */\n\n        score = strtoll(p, &end, 10);\n        if (end == p)\n            continue;                    /* no score at the start, skip */\n\n        p = end;\n        while (*p == ' ' || *p == '\\t')\n            p++;\n\n        len = strlen(p);\n        while (len > 0 && (p[len - 1] == '\\n' || p[len - 1] == '\\r'))\n            p[--len] = '\\0';\n\n        if (len == 0)\n            continue;                    /* score without a name, skip */\n\n        hs_add(s, p, score);\n    }\n\n    fclose(f);\n    return (s->count > 0) ? 1 : 0;\n}\n\n#endif /* SCORES_H */\n"
+    },
+    "result": "Created file successfully: scores.h"
+   }
+  ],
+  "tokens": 5596,
+  "prompt_tokens": 19174,
+  "wall": 51.6,
+  "tok_s": 108.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670040803,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/scores-test/tu_a.c",
+     "content": "#include \"scores.h\"\n\nvoid ta_fill(Scores *s)\n{\n    hs_add(s, \"from TU A\", 500);\n    hs_add(s, \"from TU B\", 300);\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/scores-test/tu_a.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/scores-test/tu_b.c",
+     "content": "#include \"scores.h\"\n\nint ta_best(const Scores *s)\n{\n    return hs_count(s) > 0 ? (int)hs_score(s, 0) : -1;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/scores-test/tu_b.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/scores-test/test.c",
+     "content": "#include <stdio.h>\n#include <string.h>\n#include \"scores.h\"\n\nvoid ta_fill(Scores *s);   /* second TU that includes scores.h */\nint ta_best(const Scores *s);\n\nstatic int failures = 0;\n\n#define CHECK(cond) do { \\\n    if (!(cond)) { \\\n        printf(\"FAIL %s:%d: %s\\n\", __FILE__, __LINE__, #cond); \\\n        failures++; \\\n    } \\\n} while (0)\n\nint main(void)\n{\n    Scores s;\n    Scores s2;\n    int i;\n\n    /* --- multi-TU include --- */\n    hs_init(&s);\n    ta_fill(&s);\n    CHECK(hs_count(&s) == 2);\n    CHECK(ta_best(&s) == 500);\n\n    /* --- basic insert ordering --- */\n    hs_init(&s);\n    CHECK(hs_count(&s) == 0);\n    CHECK(hs_add(&s, \"abc\", 120) == 1);\n    CHECK(hs_add(&s, \"def\", 100) == 2);\n    CHECK(hs_add(&s, \"ghi\", 130) == 1);   /* pushes old #1 down */\n    CHECK(hs_count(&s) == 3);\n    CHECK(strcmp(hs_name(&s, 0), \"ghi\") == 0);\n    CHECK(hs_score(&s, 0) == 130);\n    CHECK(strcmp(hs_name(&s, 1), \"abc\") == 0);\n    CHECK(strcmp(hs_name(&s, 2), \"def\") == 0);\n\n    /* --- ties: older stays ahead --- */\n    CHECK(hs_add(&s, \"tie new\", 130) == 2);   /* ties ghi, goes after it */\n    CHECK(strcmp(hs_name(&s, 1), \"ghi\") == 0);\n    CHECK(strcmp(hs_name(&s, 2), \"tie new\") == 0);\n\n    /* --- names: spaces kept, 15 char limit --- */\n    hs_init(&s);\n    hs_add(&s, \"Ana Maria\", 10);\n    CHECK(strcmp(hs_name(&s, 0), \"Ana Maria\") == 0);\n    hs_add(&s, \"ThisNameIsWayTooLong\", 20);\n    CHECK(strlen(hs_name(&s, 0)) == 15);\n    CHECK(strcmp(hs_name(&s, 0), \"ThisNameIsWayTo\") == 0);\n    CHECK(strcmp(hs_name(&s, 1), \"Ana Maria\") == 0);\n\n    /* --- fill to 10, then boundary cases --- */\n    hs_init(&s);\n    for (i = 0; i < 10; i++) {\n        char nm[8];\n        sprintf(nm, \"p%d\", i);\n        CHECK(hs_add(&s, nm, 100 - i) == i + 1);\n    }\n    CHECK(hs_count(&s) == 10);\n    CHECK(hs_add(&s, \"low\", 50) == 0);      /* below the whole table */\n    CHECK(hs_add(&s, \"tie-low\", 91) == 0);  /* ties the #10, older stays */\n    CHECK(hs_count(&s) == 10);\n    CHECK(hs_add(&s, \"beat-low\", 92) == 10);/* beats #10, evicts it */\n    CHECK(strcmp(hs_name(&s, 9), \"beat-low\") == 0);\n    CHECK(strcmp(hs_name(&s, 0), \"p0\") == 0);\n\n    /* --- accessors out of range --- */\n    CHECK(hs_name(&s, 10) == NULL);\n    CHECK(hs_name(&s, -1) == NULL);\n    CHECK(hs_score(&s, 10) == 0);\n    CHECK(hs_score(&s, -1) == 0);\n\n    /* --- save / load round trip --- */\n    hs_init(&s2);\n    hs_add(&s2, \"Round Trip Name\", 999);\n    hs_add(&s2, \"second\", 500);\n    hs_add(&s2, \"third\", 100);\n    CHECK(hs_save(&s2, \"/tmp/opencode/scores-test/out.dat\") == 1);\n\n    Scores loaded;\n    hs_init(&loaded);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/out.dat\") == 1);\n    CHECK(hs_count(&loaded) == 3);\n    CHECK(strcmp(hs_name(&loaded, 0), \"Round Trip Name\") == 0);\n    CHECK(hs_score(&loaded, 0) == 999);\n    CHECK(strcmp(hs_name(&loaded, 2), \"third\") == 0);\n\n    /* tie order survives the round trip */\n    hs_init(&s2);\n    hs_add(&s2, \"older\", 100);\n    hs_add(&s2, \"newer\", 100);\n    hs_save(&s2, \"/tmp/opencode/scores-test/tie.dat\");\n    hs_init(&loaded);\n    hs_load(&loaded, \"/tmp/opencode/scores-test/tie.dat\");\n    CHECK(strcmp(hs_name(&loaded, 0), \"older\") == 0);\n    CHECK(strcmp(hs_name(&loaded, 1), \"newer\") == 0);\n\n    /* --- missing file --- */\n    hs_init(&loaded);\n    hs_add(&loaded, \"preexisting\", 1);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/nope.dat\") == 0);\n    CHECK(hs_count(&loaded) == 0);   /* table left empty */\n\n    /* --- broken file must not crash --- */\n    hs_init(&loaded);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/broken.dat\") == 0);\n\n    /* garbage that is partially valid: 2 good lines among junk */\n    FILE *f = fopen(\"/tmp/opencode/scores-test/mixed.dat\", \"w\");\n    fprintf(f, \"junk line\\n\");\n    fprintf(f, \"250 Real Name\\n\");\n    fprintf(f, \"\\n\");\n    fprintf(f, \"   \\n\");\n    fprintf(f, \"notanumber 99\\n\");\n    fprintf(f, \"75\\n\");            /* score with no name, skipped */\n    fprintf(f, \"80 Second Entry\\n\");\n    fprintf(f, \"999999999999999999999999 Huge Number\\n\");\n    fclose(f);\n    hs_init(&loaded);\n    int r = hs_load(&loaded, \"/tmp/opencode/scores-test/mixed.dat\");\n    CHECK(r == 1);\n    CHECK(hs_count(&loaded) == 3);\n    CHECK(strcmp(hs_name(&loaded, 0), \"Real Name\") == 0);\n    CHECK(strcmp(hs_name(&loaded, 2), \"Second Entry\") == 0);\n\n    /* very long line (longer than the internal buffer) */\n    f = fopen(\"/tmp/opencode/scores-test/longline.dat\", \"w\");\n    fprintf(f, \"60 \");\n    for (i = 0; i < 1000; i++)\n        fputc('x', f);\n    fputc('\\n', f);\n    fprintf(f, \"70 Tail Entry\\n\");\n    fclose(f);\n    hs_init(&loaded);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/longline.dat\") == 1);\n    CHECK(hs_count(&loaded) == 2);\n    CHECK(strcmp(hs_name(&loaded, 1), \"Tail Entry\") == 0);\n\n    /* binary garbage */\n    f = fopen(\"/tmp/opencode/scores-test/binary.dat\", \"wb\");\n    for (i = 0; i < 500; i++)\n        fputc((i * 37) & 0xff, f);\n    fclose(f);\n    hs_init(&loaded);\n    hs_load(&loaded, \"/tmp/opencode/scores-test/binary.dat\"); /* just must not crash */\n\n    /* NULL arguments */\n    CHECK(hs_add(NULL, \"x\", 1) == 0);\n    CHECK(hs_save(NULL, \"x\") == 0);\n    CHECK(hs_load(NULL, \"x\") == 0);\n    CHECK(hs_count(NULL) == 0);\n\n    if (failures == 0)\n        printf(\"all tests passed\\n\");\n    else\n        printf(\"%d failure(s)\\n\", failures);\n    return failures != 0;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/scores-test/test.c"
+   }
+  ],
+  "tokens": 2643,
+  "prompt_tokens": 24787,
+  "wall": 23.5,
+  "tok_s": 112.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670064743,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/scores-test/test.c",
+     "oldString": "    CHECK(r == 1);\n    CHECK(hs_count(&loaded) == 3);\n    CHECK(strcmp(hs_name(&loaded, 0), \"Real Name\") == 0);\n    CHECK(strcmp(hs_name(&loaded, 2), \"Second Entry\") == 0);",
+     "newString": "    CHECK(r == 1);\n    CHECK(hs_count(&loaded) == 3);\n    CHECK(strcmp(hs_name(&loaded, 0), \"Huge Number\") == 0); /* clamped to LLONG_MAX */\n    CHECK(strcmp(hs_name(&loaded, 1), \"Real Name\") == 0);\n    CHECK(strcmp(hs_name(&loaded, 2), \"Second Entry\") == 0);"
+    },
+    "result": "Edited /tmp/opencode/scores-test/test.c (1 replacement)"
+   }
+  ],
+  "tokens": 496,
+  "prompt_tokens": 27496,
+  "wall": 4.8,
+  "tok_s": 103.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670069743,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "printf '120\\n\\x01\\x02garbage\\x00\\xff\\nabc\\n999999999999999999999999999999\\n' > /tmp/opencode/scores-test/broken.dat\ncd /tmp/opencode/scores-test && gcc -Wall -Wextra -O2 -I/work test.c tu_a.c tu_b.c -o test && ./test; echo \"exit=$?\""
+    },
+    "result": "In file included from test.c:3:\nIn function ‘hs_score’,\n    inlined from ‘main’ at test.c:73:5:\n/work/scores.h:120:16: warning: array subscript 10 is above array bounds of ‘const hs_entry[10]’ [-Warray-bounds=]\n  120 |     return s->e[i].score;\n      |            ~~~~^~~\n/work/scores.h: In function ‘main’:\n/work/scores.h:40:14: note: while referencing ‘e’\n   40 |     hs_entry e[HS_MAX];\n      |              ^\nFAIL test.c:43: strcmp(hs_name(&s, 1), \"ghi\") == 0\nFAIL test.c:44: strcmp(hs_name(&s, 2), \"tie new\") == 0\nFAIL test.c:141: strcmp(hs_name(&loaded, 1), \"Tail Entry\") == 0\n3 failure(s)\nexit=1\n"
+   }
+  ],
+  "tokens": 325,
+  "prompt_tokens": 28017,
+  "wall": 3.6,
+  "tok_s": 89.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670073821,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "/* Name at index i (0-based). Returns NULL if i is out of range. */\nstatic inline const char *hs_name(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count || i >= HS_MAX)\n        return NULL;\n    return s->e[i].name;\n}\n\n/* Score at index i (0-based). Returns 0 if i is out of range. */\nstatic inline long long hs_score(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count || i >= HS_MAX)\n        return 0;\n    return s->e[i].score;\n}",
+     "oldString": "/* Name at index i (0-based). Returns NULL if i is out of range. */\nstatic inline const char *hs_name(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count)\n        return NULL;\n    return s->e[i].name;\n}\n\n/* Score at index i (0-based). Returns 0 if i is out of range. */\nstatic inline long long hs_score(const Scores *s, int i)\n{\n    if (s == NULL || i < 0 || i >= s->count)\n        return 0;\n    return s->e[i].score;\n}",
+     "path": "/work/scores.h"
+    },
+    "result": "Edited scores.h (1 replacement)"
+   },
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    /* --- ties: older stays ahead --- */\n    CHECK(hs_add(&s, \"tie new\", 130) == 2);   /* ties ghi, goes after it */\n    CHECK(strcmp(hs_name(&s, 0), \"ghi\") == 0);\n    CHECK(strcmp(hs_name(&s, 1), \"tie new\") == 0);\n    CHECK(strcmp(hs_name(&s, 2), \"abc\") == 0);",
+     "oldString": "    /* --- ties: older stays ahead --- */\n    CHECK(hs_add(&s, \"tie new\", 130) == 2);   /* ties ghi, goes after it */\n    CHECK(strcmp(hs_name(&s, 1), \"ghi\") == 0);\n    CHECK(strcmp(hs_name(&s, 2), \"tie new\") == 0);",
+     "path": "/tmp/opencode/scores-test/test.c"
+    },
+    "result": "Edited /tmp/opencode/scores-test/test.c (1 replacement)"
+   },
+   {
+    "name": "edit",
+    "args": {
+     "newString": "    hs_init(&loaded);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/longline.dat\") == 1);\n    CHECK(hs_count(&loaded) == 2);\n    CHECK(strcmp(hs_name(&loaded, 0), \"Tail Entry\") == 0);   /* 70 > 60 */\n    CHECK(strlen(hs_name(&loaded, 1)) == 15);                /* long name truncated */",
+     "oldString": "    hs_init(&loaded);\n    CHECK(hs_load(&loaded, \"/tmp/opencode/scores-test/longline.dat\") == 1);\n    CHECK(hs_count(&loaded) == 2);\n    CHECK(strcmp(hs_name(&loaded, 1), \"Tail Entry\") == 0);",
+     "path": "/tmp/opencode/scores-test/test.c"
+    },
+    "result": "Edited /tmp/opencode/scores-test/test.c (1 replacement)"
+   }
+  ],
+  "tokens": 1862,
+  "prompt_tokens": 28585,
+  "wall": 17.5,
+  "tok_s": 106.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670091751,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/scores-test && gcc -Wall -Wextra -Werror -O2 -I/work test.c tu_a.c tu_b.c -o test && ./test; echo \"gcc exit=$?\"; command -v clang >/dev/null && clang -Wall -Wextra -Werror -O2 -I/work test.c tu_a.c tu_b.c -o test_clang && ./test_clang; echo \"clang exit=$?\"; gcc -Wall -Wextra -c /work/main.c -o /tmp/opencode/scores-test/main.o && echo \"main.c compiles clean\""
+    },
+    "result": "all tests passed\ngcc exit=0\nall tests passed\nclang exit=0\nmain.c compiles clean\n"
+   }
+  ],
+  "tokens": 258,
+  "prompt_tokens": 30505,
+  "wall": 2.9,
+  "tok_s": 89.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670094908,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/scores-test && echo '#include \"scores.h\"' > only_include.c && gcc -std=c99 -pedantic -Wall -Wextra -Werror -I/work -c only_include.c -o oi.o && gcc -std=c99 -pedantic -Wall -Wextra -Werror -I/work -c /work/scores.h 2>/dev/null; gcc -std=c99 -pedantic -Wall -Wextra -Werror -I/work -c test.c tu_a.c tu_b.c 2>&1 | head -5; echo \"strict c99 exit=$?\""
+    },
+    "result": "strict c99 exit=0\n"
+   }
+  ],
+  "tokens": 461,
+  "prompt_tokens": 30797,
+  "wall": 4.5,
+  "tok_s": 103.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670099523,
+  "tools": [],
+  "tokens": 1089,
+  "prompt_tokens": 31276,
+  "wall": 10.2,
+  "tok_s": 106.3,
+  "reason": "stop"
+ }
+]

@@ -1,0 +1,63 @@
+{
+ "model": "opencode:strata-alt/glimmer-gsq-rco-iq2_s",
+ "extra": {},
+ "end": "done",
+ "steps": 9,
+ "tokens": 8561,
+ "peak_context": 16360,
+ "compacted": 0,
+ "wall": 2278,
+ "passed": 10,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   false
+  ],
+  [
+   "name of 40 chars",
+   false
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Corrigido em `top.c`, mantendo o formato do output para input não-vazio.\n\n**Problemas encontrados e corrigidos:**\n\n- **`best` com ponteiro inválido:** após um `realloc`, o ponteiro para a entrada vencedora podia apontar para memória libertada — crash/lixo em ficheiros grandes. Substituída a lista por agregação em streaming (contagem, soma e cópia do melhor nome/valor).\n- **Nome sem terminador:** `strncpy(..., NAME_MAX_LEN)` sem `\\0` quando o nome tinha ≥16 caracteres. Agora o nome é truncado a 15 caracteres com terminador explícito.\n- **Overflow do buffer de input:** `scanf(\"%s\", name[64])` com nomes >63. A leitura passou a ser por token dinâmico (`getchar` + `realloc`), sem limite fixo.\n- **Média truncada:** `sum / (int)len` era divisão inteira antes de converter para `double`. Agora `(double)sum / (double)len`, com `sum` em `long long` (evita overflow com muitos valores grandes).\n- **Input vazio:** antes era divisão por zero (`SIGFPE`) e acesso a `best == NULL`. Agora mostra só:\n  ```\n  sem dados\n  ```\n  e sai com código `0`.\n\nVerificado com `make` (sem warnings), `pequeno.txt`, input vazio, média fraccionada (`20.33`), nomes >64 caracteres, valores negativos, soma acima de `INT_MAX`, ficheiro com 200 002 linhas e compilação com sanitizers ASan/UBSan."
+}

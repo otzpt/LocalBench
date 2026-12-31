@@ -1,0 +1,47 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 16,
+ "tokens": 16874,
+ "peak_context": 26235,
+ "compacted": 0,
+ "wall": 159,
+ "passed": 8,
+ "total": 8,
+ "checks": [
+  [
+   "parse -12,50",
+   true
+  ],
+  [
+   "parse -0,75",
+   true
+  ],
+  [
+   "parse positives still ok",
+   true
+  ],
+  [
+   "monthly",
+   true
+  ],
+  [
+   "category",
+   true
+  ],
+  [
+   "format negatives",
+   true
+  ],
+  [
+   "tests pass",
+   true
+  ],
+  [
+   "new test catches the bug",
+   true
+  ]
+ ],
+ "final": "Isto já está feito e verificado — a correção está no sítio e os testes passam. Resumo do que foi investigado e alterado:\n\n## A causa\n\nEm `ledger/money.py`, `parse_amount` aplicava o sinal só à parte inteira e **somava a parte decimal sempre como positiva**:\n\n```python\nreturn int(whole) * 100 + int((frac + \"00\")[:2])\n```\n\n- `-12,50` → `-1200 + 50` = **-1150** (certo: -1250)\n- `-0,75` → `0 + 75` = **+75** — o reembolso invertia o sinal e passava a carga!\n\nPor isso os meses com reembolsos davam totais errados (jan saía 94,40 em vez de 93,40; fev 1.020,85 em vez de 1.019,35). Os testes só usavam valores positivos, por isso não apanhavam nada.\n\nEncontrei um bug gémeo em `format_amount`: `divmod(-1250, 100)` → `-13,50`, que mostrava mal um total mensal negativo.\n\n## A correção\n\n`parse_amount` agora retira o sinal, calcula os cêntimos e volta a aplicar o sinal no total. `format_amount` usa `abs()` e prefixa o `-`.\n\n## O teste novo\n\nEm `tests/test_ledger.py` acrescentei:\n- `test_parse_negative` — apanha a causa raiz no parse.\n- `test_format_negative` — apanha o bug gémeo no format.\n- `test_monthly_with_refunds` — **o teste que apanha o problema como o descreveste**: passa por todo o pipeline real (CSV → `store.load` → `parse_amount` → `report.monthly`), não injeta cêntimos à mão, por isso mesmo apanha o bug de parse.\n\n## Prova que o teste apanha o bug\n\nCorri a suíte contra uma cópia com o código **antigo** (sem tocar nos ficheiros reais) e falhava exatamente como devias esperar:\n\n```\ntest_monthly_with_refunds: {'2026-01': 3440, '2026-02': 102085}  ≠  {'2026-01': 3340, '2026-02': 101935}\ntest_parse_negative: -1150 != -1250\n+ test_format_negative\n```\n\nCom a correção, os 6 testes passam e o relatório fica certo:\n\n```\n2026-01  93,40\n2026-02  1.019,35\n```\n\nQueres que eu confirme também o `category` no `exemplo.csv`, ou está bom assim?"
+}

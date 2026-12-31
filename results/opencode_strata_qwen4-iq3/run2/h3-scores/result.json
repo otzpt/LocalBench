@@ -1,0 +1,87 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 9,
+ "tokens": 13969,
+ "peak_context": 20904,
+ "compacted": 0,
+ "wall": 136,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "starts empty",
+   true
+  ],
+  [
+   "sorted, right positions",
+   true
+  ],
+  [
+   "older first on a tie",
+   true
+  ],
+  [
+   "full table",
+   true
+  ],
+  [
+   "name of 15 and of 40",
+   true
+  ],
+  [
+   "zero and negative scores",
+   true
+  ],
+  [
+   "save and load, spaces in names",
+   true
+  ],
+  [
+   "save and load a full table",
+   true
+  ],
+  [
+   "missing file empties the table",
+   true
+  ],
+  [
+   "cannot save",
+   true
+  ],
+  [
+   "broken files",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "All tests pass — clean compile with `-Wall -Wextra -Werror`, two `.c` files including the header with no duplicate-symbol problems, and ASan/UBSan clean (including the broken-file and missing-file cases). Your `main.c` was not touched.\n\n## The library: `/work/scores.h`\n\nHeader-only, everything is `static inline`, so you can `#include \"scores.h\"` in as many `.c` files as you like. Just compile with the folder on your include path (or keep the header next to your sources).\n\n### Functions\n\n| Function | What it does | Returns |\n|---|---|---|\n| `hs_init(&s)` | Resets the table to empty. Call once on your `Scores` variable. | — |\n| `hs_add(&s, name, score)` | Inserts highest-first. On a tie the **older entry stays ahead**, so an equal score goes *after* existing ones. Name is truncated to 15 chars (spaces are fine). | Position `1`–`10`, or `0` if it didn't make the top 10 |\n| `hs_count(&s)` | Number of entries currently stored (0–10). | `int` |\n| `hs_name(&s, i)` | Name of entry `i` (0-based). Out of range → `\"\"`. | `const char *` |\n| `hs_score(&s, i)` | Score of entry `i` (0-based). Out of range → `0`. | `int` |\n| `hs_save(&s, \"file\")` | Writes the table to a text file (`score name` per line). | `1` on success, `0` on failure |\n| `hs_load(&s, \"file\")` | Reads the table back. File missing → table stays empty, returns `0`. Broken/garbage lines are skipped, never crashes. | `1` if the file was opened, `0` if not |\n\n### Usage\n\n```c\n#include \"scores.h\"\n\nScores scores;          /* one per program (or pass a pointer around) */\n\nhs_init(&scores);\nhs_load(&scores, \"hiscores.dat\");   /* 0 if no file -> empty table, fine */\n\nint pos = hs_add(&scores, \"Big Joe Smith\", 1200);\nif (pos > 0)\n    printf(\"You placed #%d!\\n\", pos);\nelse\n    printf(\"No high score this time.\\n\");\n\nfor (int i = 0; i < hs_count(&scores); i++)\n    printf(\"%2d. %-15s %d\\n\", i + 1, hs_name(&scores, i), hs_score(&scores, i));\n\nhs_save(&scores, \"hiscores.dat\");\n```\n\n### Notes\n\n- **Tie rule**: `hs_add(&s, \"Eve\", 100)` after an existing `\"Alice\", 100` puts Eve at position 2 — Alice keeps her spot. A tie at the bottom of a full table (score equal to #10) returns `0`, since the older entry stays ahead.\n- **File format** is plain text: one `score name` line per entry, so you can inspect or edit it by hand. Names with spaces round-trip correctly because the score is parsed first and the rest of the line becomes the name.\n- **Safety**: out-of-range `hs_name`/`hs_score` calls return `\"\"`/`0` instead of crashing; `NULL` pointers are handled; a corrupted save file (garbage lines, huge numbers, empty lines) is skipped line by line.\n\nThe test files I used to verify it are in `/tmp/opencode/` (`hs_test_a.c`, `hs_test_b.c`, `hs_main.c`) if you want to re-run them — feel free to delete them."
+}

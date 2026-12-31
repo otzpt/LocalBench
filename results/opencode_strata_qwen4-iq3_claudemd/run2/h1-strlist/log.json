@@ -1,0 +1,220 @@
+[
+ {
+  "start": 1798670335028,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-1\nmain.c"
+   },
+   {
+    "name": "glob",
+    "args": {
+     "pattern": "**/{RTK.md,DESIGN_RULES.md}",
+     "path": "/tmp/home/.config/opencode"
+    },
+    "result": "No files found"
+   }
+  ],
+  "tokens": 4742,
+  "prompt_tokens": 15320,
+  "wall": 44.1,
+  "tok_s": 107.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670379779,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/main.c"
+    },
+    "result": "Read file /work/main.c, lines 1-6\n1: #include <stdio.h>\n2: \n3: int main(void) {\n4:     puts(\"ola\");\n5:     return 0;\n6: }"
+   }
+  ],
+  "tokens": 110,
+  "prompt_tokens": 20095,
+  "wall": 1.0,
+  "tok_s": 111.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670381137,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/strlist.h",
+     "content": "/* strlist.h -- dynamic list of strings, header-only.\n *\n * Include this in every .c file that uses it. All functions are\n * static inline so including it in multiple translation units does\n * not produce duplicate symbols at link time.\n *\n * Strings are copied on sl_add, so the caller can free or reuse the\n * buffer it passed in.\n */\n\n#ifndef STRLIST_H\n#define STRLIST_H\n\n#include <stdlib.h>\n#include <string.h>\n\ntypedef struct {\n    char **items;  /* array of pointers to heap-allocated strings */\n    size_t count;  /* number of valid strings */\n    size_t cap;    /* number of slots allocated in items */\n} StrList;\n\n/* Prepares an empty list. Does not free anything, so call sl_free\n * first if the list may already hold strings. */\nstatic inline void sl_init(StrList *l) {\n    l->items = NULL;\n    l->count = 0;\n    l->cap = 0;\n}\n\n/* Copies s into the list. Returns 1 on success, 0 if l or s is NULL\n * or if memory allocation fails (list stays valid in that case). */\nstatic inline int sl_add(StrList *l, const char *s) {\n    if (!l || !s) {\n        return 0;\n    }\n    if (l->count == l->cap) {\n        size_t newcap = l->cap ? l->cap * 2 : 4;\n        char **tmp = realloc(l->items, newcap * sizeof *tmp);\n        if (!tmp) {\n            return 0;  /* realloc failure keeps the old array intact */\n        }\n        l->items = tmp;\n        l->cap = newcap;\n    }\n    size_t n = strlen(s) + 1;\n    char *copy = malloc(n);\n    if (!copy) {\n        return 0;\n    }\n    memcpy(copy, s, n);\n    l->items[l->count++] = copy;\n    return 1;\n}\n\n/* Returns the string at index i, or NULL if i does not exist.\n * The string belongs to the list, do not free it. */\nstatic inline const char *sl_get(const StrList *l, size_t i) {\n    if (!l || i >= l->count) {\n        return NULL;\n    }\n    return l->items[i];\n}\n\n/* Removes the string at index i and shifts the rest down, preserving\n * order. Returns 1 on success, 0 if i does not exist. */\nstatic inline int sl_remove(StrList *l, size_t i) {\n    if (!l || i >= l->count) {\n        return 0;\n    }\n    free(l->items[i]);\n    memmove(&l->items[i], &l->items[i + 1],\n            (l->count - i - 1) * sizeof *l->items);\n    l->count--;\n    return 1;\n}\n\n/* Returns the index of the first exact match of s, or -1 if there\n * is none. Returns -1 if s is NULL. */\nstatic inline int sl_find(const StrList *l, const char *s) {\n    if (!l || !s) {\n        return -1;\n    }\n    for (size_t i = 0; i < l->count; i++) {\n        if (strcmp(l->items[i], s) == 0) {\n            return (int)i;\n        }\n    }\n    return -1;\n}\n\n/* Number of strings currently in the list. */\nstatic inline size_t sl_count(const StrList *l) {\n    return l ? l->count : 0;\n}\n\n/* Frees every string and the array, and leaves the list empty and\n * ready for sl_init to be skipped on reuse (it is already reset). */\nstatic inline void sl_free(StrList *l) {\n    if (!l) {\n        return;\n    }\n    for (size_t i = 0; i < l->count; i++) {\n        free(l->items[i]);\n    }\n    free(l->items);\n    l->items = NULL;\n    l->count = 0;\n    l->cap = 0;\n}\n\n#endif /* STRLIST_H */\n"
+    },
+    "result": "Created file successfully: strlist.h"
+   }
+  ],
+  "tokens": 1177,
+  "prompt_tokens": 20268,
+  "wall": 9.0,
+  "tok_s": 130.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670390319,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "content": "#include \"strlist.h\"\n\nint helper_add(StrList *l) {\n    return sl_add(l, \"from-helper\");\n}\n",
+     "path": "/tmp/opencode/strlist_test/helper.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/strlist_test/helper.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "content": "#include <assert.h>\n#include <stdio.h>\n#include <string.h>\n\n#include \"strlist.h\"\n\nint helper_add(StrList *l);\n\nint main(void) {\n    StrList l;\n    sl_init(&l);\n\n    assert(sl_count(&l) == 0);\n    assert(sl_add(&l, \"alpha\") == 1);\n    assert(sl_add(&l, \"beta\") == 1);\n    assert(sl_add(&l, \"gamma\") == 1);\n    assert(sl_count(&l) == 3);\n\n    assert(strcmp(sl_get(&l, 0), \"alpha\") == 0);\n    assert(strcmp(sl_get(&l, 2), \"gamma\") == 0);\n    assert(sl_get(&l, 3) == NULL);\n    assert(sl_get(&l, (size_t)-1) == NULL);\n\n    /* copy semantics: changing the source buffer must not affect the list */\n    char buf[] = \"mutable\";\n    assert(sl_add(&l, buf) == 1);\n    buf[0] = 'X';\n    assert(strcmp(sl_get(&l, 3), \"mutable\") == 0);\n\n    assert(sl_add(&l, NULL) == 0);\n\n    assert(sl_find(&l, \"beta\") == 1);\n    assert(sl_find(&l, \"gamma\") == 4);\n    assert(sl_find(&l, \"delta\") == -1);\n    assert(sl_find(&l, NULL) == -1);\n\n    /* remove middle element, order preserved */\n    assert(sl_remove(&l, 1) == 1);\n    assert(sl_count(&l) == 4);\n    assert(strcmp(sl_get(&l, 1), \"gamma\") == 0);\n    assert(strcmp(sl_get(&l, 3), \"mutable\") == 0);\n    assert(sl_remove(&l, 99) == 0);\n\n    /* remove first and last */\n    assert(sl_remove(&l, 0) == 1);\n    assert(sl_remove(&l, sl_count(&l) - 1) == 1);\n    assert(sl_count(&l) == 2);\n    assert(strcmp(sl_get(&l, 0), \"gamma\") == 0);\n    assert(strcmp(sl_get(&l, 1), \"mutable\") == 0);\n\n    sl_free(&l);\n    assert(sl_count(&l) == 0);\n    assert(sl_get(&l, 0) == NULL);\n\n    /* reusable after sl_free */\n    assert(sl_add(&l, \"again\") == 1);\n    assert(sl_count(&l) == 1);\n    sl_free(&l);\n\n    /* a second translation unit that includes the header must link and work */\n    assert(helper_add(&l) == 1);\n    assert(sl_find(&l, \"from-helper\") == 0);\n    sl_free(&l);\n\n    puts(\"all tests passed\");\n    return 0;\n}\n",
+     "path": "/tmp/opencode/strlist_test/test.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/strlist_test/test.c"
+   }
+  ],
+  "tokens": 1806,
+  "prompt_tokens": 21463,
+  "wall": 14.8,
+  "tok_s": 122.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670405410,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/strlist_test && gcc -std=c99 -Wall -Wextra -Werror -I/work test.c helper.c -o test_strlist && ./test_strlist"
+    },
+    "result": "test_strlist: test.c:33: main: Assertion `sl_find(&l, \"gamma\") == 4' failed.\n"
+   }
+  ],
+  "tokens": 137,
+  "prompt_tokens": 23314,
+  "wall": 1.5,
+  "tok_s": 92.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670407286,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/strlist_test/test.c",
+     "oldString": "    assert(sl_find(&l, \"beta\") == 1);\n    assert(sl_find(&l, \"gamma\") == 4);",
+     "newString": "    assert(sl_find(&l, \"beta\") == 1);\n    assert(sl_find(&l, \"gamma\") == 2);"
+    },
+    "result": "Edited /tmp/opencode/strlist_test/test.c (1 replacement)"
+   }
+  ],
+  "tokens": 268,
+  "prompt_tokens": 23503,
+  "wall": 2.5,
+  "tok_s": 105.2,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670410054,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/strlist_test && gcc -std=c99 -Wall -Wextra -Werror -I/work test.c helper.c -o test_strlist && ./test_strlist"
+    },
+    "result": "test_strlist: test.c:39: main: Assertion `sl_count(&l) == 4' failed.\n"
+   }
+  ],
+  "tokens": 252,
+  "prompt_tokens": 23797,
+  "wall": 2.7,
+  "tok_s": 94.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670413090,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/strlist_test/test.c",
+     "oldString": "    /* remove middle element, order preserved */\n    assert(sl_remove(&l, 1) == 1);\n    assert(sl_count(&l) == 4);\n    assert(strcmp(sl_get(&l, 1), \"gamma\") == 0);\n    assert(strcmp(sl_get(&l, 3), \"mutable\") == 0);\n    assert(sl_remove(&l, 99) == 0);\n\n    /* remove first and last */\n    assert(sl_remove(&l, 0) == 1);\n    assert(sl_remove(&l, sl_count(&l) - 1) == 1);\n    assert(sl_count(&l) == 2);\n    assert(strcmp(sl_get(&l, 0), \"gamma\") == 0);\n    assert(strcmp(sl_get(&l, 1), \"mutable\") == 0);",
+     "newString": "    /* list is now [alpha, beta, gamma, mutable]; remove middle element */\n    assert(sl_remove(&l, 1) == 1);          /* removes beta */\n    assert(sl_count(&l) == 3);\n    assert(strcmp(sl_get(&l, 0), \"alpha\") == 0);\n    assert(strcmp(sl_get(&l, 1), \"gamma\") == 0);\n    assert(strcmp(sl_get(&l, 2), \"mutable\") == 0);\n    assert(sl_get(&l, 3) == NULL);\n    assert(sl_remove(&l, 99) == 0);\n\n    /* remove first and last */\n    assert(sl_remove(&l, 0) == 1);          /* removes alpha */\n    assert(sl_count(&l) == 2);\n    assert(sl_remove(&l, sl_count(&l) - 1) == 1); /* removes mutable */\n    assert(sl_count(&l) == 1);\n    assert(strcmp(sl_get(&l, 0), \"gamma\") == 0);\n    assert(sl_get(&l, 1) == NULL);"
+    },
+    "result": "Edited /tmp/opencode/strlist_test/test.c (1 replacement)"
+   }
+  ],
+  "tokens": 1262,
+  "prompt_tokens": 24098,
+  "wall": 11.5,
+  "tok_s": 110.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670424799,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/strlist_test && gcc -std=c99 -Wall -Wextra -Werror -I/work test.c helper.c -o test_strlist && ./test_strlist"
+    },
+    "result": "all tests passed\n"
+   }
+  ],
+  "tokens": 351,
+  "prompt_tokens": 25386,
+  "wall": 3.1,
+  "tok_s": 114.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670427998,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/strlist_test && gcc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -g -I/work test.c helper.c -o test_asan && ./test_asan && echo \"sanitizers: clean\""
+    },
+    "result": "all tests passed\nsanitizers: clean\n"
+   }
+  ],
+  "tokens": 151,
+  "prompt_tokens": 25751,
+  "wall": 1.5,
+  "tok_s": 100.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670429657,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/strlist_test && printf '#include \"strlist.h\"\\nint main(void) { return 0; }\\n' > unused.c && gcc -std=c99 -Wall -Wextra -Werror -I/work unused.c -o unused && ./unused && echo \"sem avisos com header incluido mas por uso\""
+    },
+    "result": "sem avisos com header incluido mas por uso\n"
+   }
+  ],
+  "tokens": 322,
+  "prompt_tokens": 25922,
+  "wall": 3.3,
+  "tok_s": 96.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798670433162,
+  "tools": [],
+  "tokens": 1008,
+  "prompt_tokens": 26264,
+  "wall": 9.8,
+  "tok_s": 103.4,
+  "reason": "stop"
+ }
+]

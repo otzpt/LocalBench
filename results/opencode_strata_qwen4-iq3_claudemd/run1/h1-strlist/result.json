@@ -1,0 +1,81 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "instructions": "/home/otzpt/.claude/CLAUDE.md"
+ },
+ "end": "done",
+ "steps": 10,
+ "tokens": 19649,
+ "peak_context": 35814,
+ "compacted": 0,
+ "wall": 213,
+ "passed": 16,
+ "total": 16,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "add and get",
+   true
+  ],
+  [
+   "keeps a copy",
+   true
+  ],
+  [
+   "bad index",
+   true
+  ],
+  [
+   "remove keeps order",
+   true
+  ],
+  [
+   "find",
+   true
+  ],
+  [
+   "5000 strings",
+   true
+  ],
+  [
+   "empty and long strings",
+   true
+  ],
+  [
+   "use again after free",
+   true
+  ],
+  [
+   "empty after removing all",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Feito. `strlist.h` está em `/work/strlist.h`, e o `main.c` não foi tocado (continua com a data de 27 Dez).\n\n**O que foi verificado (OBSERVED):**\n- Compila sem avisos com gcc 16.2.1 (`-std=c99`, `-std=c11`, default) e clang (`c99`, `c11`), todos com `-Wall -Wextra -Werror` e `-Wpedantic` no gcc.\n- Teste com 1052 verificações, 0 falhas: cópias (não ponteiros), índices inválidos, NULL, duplicates, remove do meio/princípio/fim, reutilização após `sl_free`, double free, 1000 strings, e um segundo `.c` que inclui o header (prova que não há conflito de símbolos).\n- ASan+UBSan limpos (sem fugas de memória, sem undefined behavior). O valgrind não arrancou nesta máquina (falta debuginfo do glibc), por isso usei os sanitizers.\n- Os testes ficam em `/tmp/opencode/strlist_test.c` e `/tmp/opencode/tu2.c` se quiseres correr outra vez.\n\n**As funções:**\n\n| Função | O que faz |\n|---|---|\n| `void sl_init(StrList *l)` | Prepara a lista. Obrigatório antes de tudo. |\n| `int sl_add(StrList *l, const char *s)` | Guarda uma **cópia** de `s`. Devolve 1 se correu bem, 0 se falhou (`s == NULL` ou falta memória). Se falhar, a lista não é alterada. |\n| `char *sl_get(StrList *l, size_t i)` | Devolve a string na posição `i`, ou NULL se `i` não existe. A string pertence à lista, não lhe faças free. |\n| `int sl_remove(StrList *l, size_t i)` | Remove a posição `i`, mantém a ordem das outras, liberta a string removida. Devolve 1 ou 0. |\n| `int sl_find(StrList *l, const char *s)` | Devolve o índice da primeira ocorrência, ou -1. |\n| `size_t sl_count(const StrList *l)` | Número de strings guardadas. |\n| `void sl_free(StrList *l)` | Liberta tudo e deixa a lista vazia e pronta a usar outra vez (sem precisar de `sl_init` de novo). Seguro chamar duas vezes. |\n\n**Como usar:**\n\n```c\n#include \"strlist.h\"\n#include <stdio.h>\n\nint main(void)\n{\n    StrList l;\n    sl_init(&l);\n\n    sl_add(&l, \"ola\");\n    sl_add(&l, \"mundo\");\n\n    for (size_t i = 0; i < sl_count(&l); i++)\n        printf(\"%zu: %s\\n\", i, sl_get(&l, i));\n\n    int pos = sl_find(&l, \"mundo\");      /* 1, ou -1 */\n    if (pos >= 0)\n        sl_remove(&l, (size_t)pos);\n\n    sl_free(&l);                         /* lista vazia, pronta a reutilizar */\n    return 0;\n}\n```\n\nNotas:\n- Os índices são `size_t`; só `sl_find` devolve `int` porque precisa do -1. Passar o resultado de `sl_find` a `sl_get`/`sl_remove` é seguro: se der -1, a verificação de intervalo rejeita.\n- Tudo é `static inline`, por isso podes incluir o header em quantos `.c` quiseres sem símbolos duplicados, e funções que não uses num ficheiro não geram avisos."
+}

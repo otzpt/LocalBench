@@ -1,0 +1,89 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {
+  "instructions": "/tmp/claude-1000/s/242659075609/scratchpad/CLAUDE.pre-opus56.md"
+ },
+ "end": "done",
+ "steps": 6,
+ "tokens": 14052,
+ "peak_context": 31894,
+ "compacted": 0,
+ "wall": 132,
+ "passed": 18,
+ "total": 18,
+ "checks": [
+  [
+   "header exists",
+   true
+  ],
+  [
+   "compiles",
+   true
+  ],
+  [
+   "works from two .c files",
+   true
+  ],
+  [
+   "no warnings",
+   true
+  ],
+  [
+   "missing file",
+   true
+  ],
+  [
+   "text with spaces inside, trimmed",
+   true
+  ],
+  [
+   "missing key gives default",
+   true
+  ],
+  [
+   "int",
+   true
+  ],
+  [
+   "not a number gives default",
+   true
+  ],
+  [
+   "= inside the value",
+   true
+  ],
+  [
+   "9000 character value",
+   true
+  ],
+  [
+   "last one wins",
+   true
+  ],
+  [
+   "comments and junk ignored",
+   true
+  ],
+  [
+   "last line without newline",
+   true
+  ],
+  [
+   "empty file",
+   true
+  ],
+  [
+   "no leaks",
+   true
+  ],
+  [
+   "main.c untouched",
+   true
+  ],
+  [
+   "lists every function",
+   true
+  ]
+ ],
+ "final": "Done. `/work/ini.h` is the library, main.c untouched.\n\n**Verification (observed):** compiled with `gcc -Wall -Wextra -Werror`, all assertions pass, including: missing file returns NULL, comments/blank lines ignored, spaces trimmed, `=` inside values, repeated key last-wins, empty value, non-numeric and out-of-range ints fall back to default, CRLF files. Linked two .c files that both include the header (no duplicate symbols, functions are `static inline`). ASan+UBSan run clean. One note: with strict `-std=c99 -pedantic` you need `-D_POSIX_C_SOURCE=200809L` for `getline`; gcc's default (gnu17) works as is.\n\n## Functions\n\n| Function | Behavior |\n|---|---|\n| `Ini *ini_load(const char *path)` | Parses the file. Returns `NULL` if it can't be opened. |\n| `const char *ini_get(const Ini *cfg, const char *key, const char *def)` | Value for `key`, or `def` if the key is absent. |\n| `int ini_get_int(const Ini *cfg, const char *key, int def)` | Integer value, or `def` if the key is absent or the value isn't a plain decimal int (empty, trailing text, out of range). |\n| `void ini_free(Ini *cfg)` | Frees everything. Safe with `NULL`. |\n\nThere's also `ini_find(cfg, key)` (value or `NULL`) if you ever need to distinguish \"missing\" from \"present but empty\".\n\n## Usage\n\n```c\n#include \"ini.h\"\n\nIni *cfg = ini_load(\"file.ini\");\nif (!cfg) {\n    /* handle: file missing or unreadable */\n}\n\nconst char *name = ini_get(cfg, \"name\", \"anonymous\");\nint port = ini_get_int(cfg, \"port\", 8080);\n\nini_free(cfg);\n```\n\nDetails worth knowing:\n\n- Include it in every .c that uses it; no separate .c needed, no linker conflicts.\n- Keys are case sensitive. Split is on the first `=`, so `url = http://x/p?a=1` keeps the whole rest as the value.\n- Inline comments are not supported: `key = value # note` stores `value # note` as the value. Only whole-line `#` comments are ignored.\n- A line without `=` is ignored. A repeated key keeps the last value.\n- `ini_get` with a `NULL` cfg returns the default instead of crashing.\n\nTest sources are in `/tmp/opencode/ini-test/` if you want to rerun them (`test.c`, `a.c`, `b.c`)."
+}

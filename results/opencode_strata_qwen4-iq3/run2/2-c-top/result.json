@@ -1,0 +1,63 @@
+{
+ "model": "opencode:strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+ "extra": {},
+ "end": "done",
+ "steps": 10,
+ "tokens": 16890,
+ "peak_context": 24766,
+ "compacted": 0,
+ "wall": 164,
+ "passed": 12,
+ "total": 12,
+ "checks": [
+  [
+   "compiles",
+   true
+  ],
+  [
+   "small file",
+   true
+  ],
+  [
+   "first is biggest, many lines",
+   true
+  ],
+  [
+   "big file",
+   true
+  ],
+  [
+   "name of exactly 16 chars",
+   true
+  ],
+  [
+   "name of 40 chars",
+   true
+  ],
+  [
+   "name of 100 chars: no overflow",
+   true
+  ],
+  [
+   "average keeps decimals",
+   true
+  ],
+  [
+   "negatives",
+   true
+  ],
+  [
+   "sum over int range",
+   true
+  ],
+  [
+   "empty input",
+   true
+  ],
+  [
+   "make still works",
+   true
+  ]
+ ],
+ "final": "Confirmado: o original aborta com \"stack smashing detected\" no ficheiro grande (exit 134) e com \"Floating point exception\" no input vazio (exit 136). A versão corrigida passa em tudo.\n\n## Resumo das correções em `top.c`\n\n**Bugs que causavam os crashs/lixo:**\n1. **`best` era ponteiro para dentro do array** — o `realloc` do `push()` movia o array e `best` ficava pendurado (dangling) → lixo/crash em ficheiros grandes (que ultrapassam a capacidade inicial). Agora guarda-se o **índice** do melhor, que é válido após qualquer realloc.\n2. **`scanf(\"%s\", name)` sem limite** — nomes > 63 chars estouravam o buffer na stack → stack smashing. Agora lê-se com `getline()` (qualquer tamanho de linha).\n3. **`strncpy` sem terminador** — nomes ≥ 16 chars ficavam sem `\\0` → lixo no nome. Agora os nomes são copiados dinamicamente (tamanho qualquer, sempre terminados).\n4. **Input vazio** — divisão por zero + dereferência de `best == NULL` → crash. Agora mostra só `sem dados` e sai com 0.\n\n**Outros problemas encontrados e corrigidos:**\n5. **Média errada**: `(double)(sum / l.len)` fazia divisão *inteica* antes de converter → `1 2` dava `1.00` em vez de `1.50`. Agora `(double)sum / l.len`.\n6. **Overflow de `sum`**: `int` rebentava em ficheiros grandes → média errada. Agora `long long`.\n7. **`realloc` sem verificação** → crash em falta de memória; agora devolve erro e sai com 1.\n8. **Robustez extra de parsing**: linhas em branco, espaços a mais, CRLF e a última linha sem `\\n` são tratados; valores fora do intervalo de `long long`/não numéricos são ignorados em vez de corromper o estado.\n\n**Verificação:**\n- `pequeno.txt` → output idêntico ao original (`linhas: 3`, `media: 20.00`, `maior: ze (30)`).\n- Ficheiro com 200 001 linhas e nomes de até 100 chars → funciona, nome completo, exit 0.\n- Limpo com ASan + UBSan (grande, pequeno e vazio).\n- Vazio → `sem dados`, exit 0. CRLF, espaços, negativos, zeros, linha final sem `\\n` → todos ok.\n- Compila sem avisos com `gcc -std=c17 -Wall -Wextra -O2` (Makefile inalterado; só acrescentei `#define _POSIX_C_SOURCE 200809L` para o `getline`).\n\nO formato do output (`linhas:`, `media: %.2f`, `maior: %s (%lld)`) mantém-se igual — a única diferença visível é que a média agora é calculada corretamente (isso era um bug, não uma mudança de formato)."
+}

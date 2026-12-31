@@ -1,0 +1,305 @@
+[
+ {
+  "start": 1798669836208,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-1\nmain.c"
+   }
+  ],
+  "tokens": 2449,
+  "prompt_tokens": 15312,
+  "wall": 23.7,
+  "tok_s": 103.5,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669861332,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/ini.h",
+     "content": "/*\n * ini.h -- minimal INI reader, header-only.\n *\n * Supported format: \"key = value\" lines. Blank lines and lines starting\n * with '#' are ignored. Whitespace around the key and the value is\n * trimmed. The value is everything after the first '=', so it may\n * contain '=' itself. If a key repeats, the last value wins.\n * Lines without '=', lines with an empty key are skipped.\n *\n * Include it in one .c file as the owner of the implementation:\n *\n *     #include \"ini.h\"\n *\n * All functions are static inline, so including this header in several\n * .c files is safe (no duplicate symbols, no unused-function warnings).\n */\n\n#ifndef INI_H\n#define INI_H\n\n#include <errno.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\ntypedef struct {\n    char *key;\n    char *val;\n} IniEntry;\n\ntypedef struct {\n    IniEntry *entries;\n    size_t    count;\n    size_t    cap;\n} Ini;\n\n/* Frees everything the Ini owns. Safe to call with NULL. */\nstatic inline void ini_free(Ini *cfg)\n{\n    if (!cfg)\n        return;\n    for (size_t i = 0; i < cfg->count; i++) {\n        free(cfg->entries[i].key);\n        free(cfg->entries[i].val);\n    }\n    free(cfg->entries);\n    free(cfg);\n}\n\n/* Copies n bytes from s into a NUL-terminated heap string. */\nstatic inline char *ini_dup_n(const char *s, size_t n)\n{\n    char *d = malloc(n + 1);\n    if (!d)\n        return NULL;\n    memcpy(d, s, n);\n    d[n] = '\\0';\n    return d;\n}\n\n/* Returns a pointer just past the first '=' in [s, end), or NULL. */\nstatic inline char *ini_find_eq(const char *s, const char *end)\n{\n    for (const char *p = s; p < end; p++) {\n        if (*p == '=')\n            return (char *)p;\n    }\n    return NULL;\n}\n\n/* Finds an existing key, returns its index or (size_t)-1. */\nstatic inline size_t ini_find(const Ini *cfg, const char *key)\n{\n    for (size_t i = 0; i < cfg->count; i++) {\n        if (strcmp(cfg->entries[i].key, key) == 0)\n            return i;\n    }\n    return (size_t)-1;\n}\n\n/* Appends or replaces one key/value pair. Returns 0 on success, -1 on\n * allocation failure (cfg is then left untouched except possibly for\n * the already-stored entry, and the new strings are freed). */\nstatic inline int ini_set(Ini *cfg, const char *key, const char *keylen,\n                          const char *val, const char *vallen)\n{\n    char *k = ini_dup_n(key, (size_t)(keylen - key));\n    char *v = ini_dup_n(val, (size_t)(vallen - val));\n    if (!k || !v) {\n        free(k);\n        free(v);\n        return -1;\n    }\n\n    size_t i = ini_find(cfg, key);\n    if (i != (size_t)-1) {\n        /* Last value wins: replace the old one. */\n        free(cfg->entries[i].val);\n        cfg->entries[i].val = v;\n        free(k);\n        return 0;\n    }\n\n    if (cfg->count == cfg->cap) {\n        size_t ncap = cfg->cap ? cfg->cap * 2 : 8;\n        IniEntry *ne = realloc(cfg->entries, ncap * sizeof *ne);\n        if (!ne) {\n            free(k);\n            free(v);\n            return -1;\n        }\n        cfg->entries = ne;\n        cfg->cap = ncap;\n    }\n    cfg->entries[cfg->count].key = k;\n    cfg->entries[cfg->count].val = v;\n    cfg->count++;\n    return 0;\n}\n\n/* Loads a config file. Returns NULL if the file cannot be opened or if\n * a memory allocation fails. */\nstatic inline Ini *ini_load(const char *path)\n{\n    FILE *f = fopen(path, \"rb\");\n    if (!f)\n        return NULL;\n\n    Ini *cfg = malloc(sizeof *cfg);\n    if (!cfg) {\n        fclose(f);\n        return NULL;\n    }\n    cfg->entries = NULL;\n    cfg->count = 0;\n    cfg->cap = 0;\n\n    /* Read the whole file so values of any length are supported. */\n    char *buf = NULL;\n    size_t size = 0, used = 0;\n    for (;;) {\n        if (used == size) {\n            size_t nsize = size ? size * 2 : 4096;\n            char *nbuf = realloc(buf, nsize);\n            if (!nbuf) {\n                free(buf);\n                ini_free(cfg);\n                fclose(f);\n                return NULL;\n            }\n            buf = nbuf;\n            size = nsize;\n        }\n        size_t n = fread(buf + used, 1, size - used, f);\n        if (n == 0) {\n            if (ferror(f)) {\n                free(buf);\n                ini_free(cfg);\n                fclose(f);\n                return NULL;\n            }\n            break;\n        }\n        used += n;\n    }\n    fclose(f);\n\n    /* Parse line by line. */\n    char *p = buf;\n    char *end = buf + used;\n    while (p < end) {\n        char *nl = memchr(p, '\\n', (size_t)(end - p));\n        char *line_end = nl ? nl : end;\n\n        /* Trim trailing whitespace (covers \\r\\n files too). */\n        while (line_end > p &&\n               (*line_end == ' ' || *line_end == '\\t' || *line_end == '\\r'))\n            line_end--;\n\n        const char *s = p;\n        while (s < line_end && (*s == ' ' || *s == '\\t'))\n            s++;\n\n        if (s < line_end && *s != '#') {\n            char *eq = ini_find_eq(s, line_end);\n            if (eq) {\n                /* Trim trailing whitespace from the key. */\n                const char *key_end = eq;\n                while (key_end > s &&\n                       (*(key_end - 1) == ' ' || *(key_end - 1) == '\\t'))\n                    key_end--;\n\n                /* Trim leading whitespace from the value. */\n                const char *val = eq + 1;\n                while (val < line_end && (*val == ' ' || *val == '\\t'))\n                    val++;\n\n                if (key_end > s && ini_set(cfg, s, key_end, val, line_end) < 0) {\n                    free(buf);\n                    ini_free(cfg);\n                    return NULL;\n                }\n            }\n            /* No '=' or empty key: skip the line. */\n        }\n\n        p = nl ? nl + 1 : end;\n    }\n    free(buf);\n    return cfg;\n}\n\n/* Returns the stored text for key, or def if the key is absent.\n * The returned pointer belongs to cfg; valid until ini_free. */\nstatic inline const char *ini_get(const Ini *cfg, const char *key,\n                                  const char *def)\n{\n    if (!cfg)\n        return def;\n    size_t i = ini_find(cfg, key);\n    return i == (size_t)-1 ? def : cfg->entries[i].val;\n}\n\n/* Returns the value of key parsed as int. Returns def if the key is\n * absent, the value is empty, it is not a valid integer, or it is\n * out of int range. */\nstatic inline int ini_get_int(const Ini *cfg, const char *key, int def)\n{\n    const char *v = ini_get(cfg, key, NULL);\n    if (!v || *v == '\\0')\n        return def;\n\n    errno = 0;\n    char *endp;\n    long n = strtol(v, &endp, 10);\n    if (errno != 0 || *endp != '\\0' ||\n        n < (long)INT_MIN || n > (long)INT_MAX)\n        return def;\n    return (int)n;\n}\n\n#endif /* INI_H */\n"
+    },
+    "result": "Created file successfully: ini.h"
+   }
+  ],
+  "tokens": 2244,
+  "prompt_tokens": 17784,
+  "wall": 19.5,
+  "tok_s": 115.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669880960,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/ini-test/test.ini",
+     "content": "# comment line\n   # comment with leading spaces\n\n  name  =   hello world   \npath = C:\\dir\\file.txt\nurl = http://x.com/a?b=1&c=2\nport = 8080\nempty =\nrepeated = first\nrepeated = last\nneg = -42\nplus = +7\nnotnum = abc\nhex = 0x10\nfloat = 1.5\nbig = 99999999999999999999\nspaces in key? no, but   spaced key   = ok\nnoequalsline\n= orphan value\nlastline = no trailing newline"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/test.ini"
+   },
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/ini-test/other.c",
+     "content": "/* Second translation unit that includes the header, to prove that\n * including it in multiple .c files links without duplicate symbols. */\n#include \"../../work/ini.h\"\n\nconst char *other_get(const Ini *cfg)\n{\n    return ini_get(cfg, \"name\", \"none\");\n}\n\nint other_get_int(const Ini *cfg)\n{\n    return ini_get_int(cfg, \"port\", 0);\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/other.c"
+   }
+  ],
+  "tokens": 456,
+  "prompt_tokens": 20045,
+  "wall": 5.1,
+  "tok_s": 90.2,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669886344,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "content": "#include <assert.h>\n#include <stdio.h>\n#include <string.h>\n#include \"ini.h\"\n\nconst char *other_get(const Ini *cfg);\nint other_get_int(const Ini *cfg);\n\nint main(void)\n{\n    Ini *cfg = ini_load(\"test.ini\");\n    assert(cfg != NULL);\n\n    /* basic lookup */\n    assert(strcmp(ini_get(cfg, \"name\", \"?\"), \"hello world\") == 0);\n    assert(strcmp(ini_get(cfg, \"path\", \"?\"), \"C:\\\\dir\\\\file.txt\") == 0);\n\n    /* value contains '=' */\n    assert(strcmp(ini_get(cfg, \"url\", \"?\"), \"http://x.com/a?b=1&c=2\") == 0);\n\n    /* default when key missing */\n    assert(strcmp(ini_get(cfg, \"missing\", \"fallback\"), \"fallback\") == 0);\n\n    /* comments, blanks and junk lines are ignored */\n    assert(strcmp(ini_get(cfg, \"# comment line\", \"x\"), \"x\") == 0);\n    assert(strcmp(ini_get(cfg, \"noequalsline\", \"x\"), \"x\") == 0);\n    assert(strcmp(ini_get(cfg, \"\", \"x\"), \"x\") == 0);\n\n    /* repeated key: last wins */\n    assert(strcmp(ini_get(cfg, \"repeated\", \"?\"), \"last\") == 0);\n\n    /* empty value */\n    assert(strcmp(ini_get(cfg, \"empty\", \"?\"), \"\") == 0);\n\n    /* weird key with inner spaces */\n    assert(strcmp(ini_get(cfg, \"spaces in key?\", \"x\"), \"ok\") == 0);\n\n    /* last line has no trailing newline */\n    assert(strcmp(ini_get(cfg, \"lastline\", \"?\"), \"no trailing newline\") == 0);\n\n    /* ints */\n    assert(ini_get_int(cfg, \"port\", 0) == 8080);\n    assert(ini_get_int(cfg, \"neg\", 0) == -42);\n    assert(ini_get_int(cfg, \"plus\", 0) == 7);\n    assert(ini_get_int(cfg, \"notnum\", 5) == 5);\n    assert(ini_get_int(cfg, \"hex\", 5) == 5);       /* 0x10 not valid base-10 */\n    assert(ini_get_int(cfg, \"float\", 5) == 5);     /* 1.5 not an int */\n    assert(ini_get_int(cfg, \"big\", 5) == 5);       /* overflows int range */\n    assert(ini_get_int(cfg, \"empty\", 5) == 5);\n    assert(ini_get_int(cfg, \"missing\", 5) == 5);\n\n    /* NULL cfg returns defaults */\n    assert(ini_get(NULL, \"k\", \"d\") != NULL && strcmp(ini_get(NULL, \"k\", \"d\"), \"d\") == 0);\n    assert(ini_get_int(NULL, \"k\", 9) == 9);\n\n    /* missing file returns NULL */\n    assert(ini_load(\"does-not-exist.ini\") == NULL);\n\n    /* other translation unit */\n    assert(strcmp(other_get(cfg), \"hello world\") == 0);\n    assert(other_get_int(cfg) == 8080);\n\n    ini_free(cfg);\n    ini_free(NULL); /* must not crash */\n\n    printf(\"all tests passed\\n\");\n    return 0;\n}\n",
+     "path": "/tmp/opencode/ini-test/main_test.c"
+    },
+    "result": "Created file successfully: /tmp/opencode/ini-test/main_test.c"
+   },
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/ini-test/other.c",
+     "oldString": "#include \"../../work/ini.h\"",
+     "newString": "#include \"ini.h\""
+    },
+    "result": "Edited /tmp/opencode/ini-test/other.c (1 replacement)"
+   }
+  ],
+  "tokens": 966,
+  "prompt_tokens": 20545,
+  "wall": 8.4,
+  "tok_s": 115.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669895074,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "   spaced key   = ok",
+     "oldString": "spaces in key? no, but   spaced key   = ok",
+     "path": "/tmp/opencode/ini-test/test.ini"
+    },
+    "result": "Edited /tmp/opencode/ini-test/test.ini (1 replacement)"
+   }
+  ],
+  "tokens": 326,
+  "prompt_tokens": 21557,
+  "wall": 3.1,
+  "tok_s": 103.7,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669898415,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/tmp/opencode/ini-test/main_test.c",
+     "oldString": "    assert(strcmp(ini_get(cfg, \"spaces in key?\", \"x\"), \"ok\") == 0);",
+     "newString": "    assert(strcmp(ini_get(cfg, \"spaced key\", \"x\"), \"ok\") == 0);"
+    },
+    "result": "Edited /tmp/opencode/ini-test/main_test.c (1 replacement)"
+   }
+  ],
+  "tokens": 158,
+  "prompt_tokens": 21908,
+  "wall": 1.5,
+  "tok_s": 106.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669900115,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -std=c99 -Wall -Wextra -Werror -I/work main_test.c other.c -o test && ./test && gcc -std=c11 -Wall -Wextra -Werror -I/work main_test.c other.c -o test11 && ./test11"
+    },
+    "result": "In file included from main_test.c:4:\n/work/ini.h: In function ‘ini_get_int’:\n/work/ini.h:238:19: error: ‘INT_MIN’ undeclared (first use in this function)\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                   ^~~~~~~\n/work/ini.h:25:1: note: ‘INT_MIN’ is defined in header ‘<limits.h>’; this is probably fixable by adding ‘#include <limits.h>’\n   24 | #include <stdlib.h>\n  +++ |+#include <limits.h>\n   25 | #include <string.h>\n/work/ini.h:238:19: note: each undeclared identifier is reported only once for each function it appears in\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                   ^~~~~~~\n/work/ini.h:238:40: error: ‘INT_MAX’ undeclared (first use in this function)\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                                        ^~~~~~~\n/work/ini.h:238:40: note: ‘INT_MAX’ is defined in header ‘<limits.h>’; this is probably fixable by adding ‘#include <limits.h>’\nIn file included from other.c:3:\n/work/ini.h: In function ‘ini_get_int’:\n/work/ini.h:238:19: error: ‘INT_MIN’ undeclared (first use in this function)\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                   ^~~~~~~\n/work/ini.h:26:1: note: ‘INT_MIN’ is defined in header ‘<limits.h>’; this is probably fixable by adding ‘#include <limits.h>’\n   25 | #include <string.h>\n  +++ |+#include <limits.h>\n   26 | \n/work/ini.h:238:19: note: each undeclared identifier is reported only once for each function it appears in\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                   ^~~~~~~\n/work/ini.h:238:40: error: ‘INT_MAX’ undeclared (first use in this function)\n  238 |         n < (long)INT_MIN || n > (long)INT_MAX)\n      |                                        ^~~~~~~\n/work/ini.h:238:40: note: ‘INT_MAX’ is defined in header ‘<limits.h>’; this is probably fixable by adding ‘#include <limits.h>’\n"
+   }
+  ],
+  "tokens": 177,
+  "prompt_tokens": 22092,
+  "wall": 1.8,
+  "tok_s": 100.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669902566,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/ini.h",
+     "oldString": "#include <errno.h>\n#include <stdint.h>\n#include <stdio.h>",
+     "newString": "#include <errno.h>\n#include <limits.h>\n#include <stdio.h>"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 145,
+  "prompt_tokens": 22926,
+  "wall": 1.3,
+  "tok_s": 114.4,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669903987,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -std=c99 -Wall -Wextra -Werror -I/work main_test.c other.c -o test && ./test && gcc -std=c11 -Wall -Wextra -Werror -I/work main_test.c other.c -o test11 && ./test11"
+    },
+    "result": "test: main_test.c:15: main: Assertion `strcmp(ini_get(cfg, \"name\", \"?\"), \"hello world\") == 0' failed.\n/usr/bin/bash: line 1:    89 Aborted                    (core dumped) ./test\n"
+   }
+  ],
+  "tokens": 125,
+  "prompt_tokens": 23089,
+  "wall": 1.0,
+  "tok_s": 124.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669905302,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "newString": "        /* Trim trailing whitespace (covers \\r\\n files too). */\n        while (line_end > p &&\n               (*(line_end - 1) == ' ' || *(line_end - 1) == '\\t' ||\n                *(line_end - 1) == '\\r'))\n            line_end--;",
+     "oldString": "        /* Trim trailing whitespace (covers \\r\\n files too). */\n        while (line_end > p &&\n               (*line_end == ' ' || *line_end == '\\t' || *line_end == '\\r'))\n            line_end--;",
+     "path": "/work/ini.h"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 785,
+  "prompt_tokens": 23289,
+  "wall": 7.5,
+  "tok_s": 104.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669912988,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -std=c99 -Wall -Wextra -Werror -I/work main_test.c other.c -o test && ./test && gcc -std=c11 -Wall -Wextra -Werror -I/work main_test.c other.c -o test11 && ./test11"
+    },
+    "result": "test: main_test.c:30: main: Assertion `strcmp(ini_get(cfg, \"repeated\", \"?\"), \"last\") == 0' failed.\n/usr/bin/bash: line 1:   106 Aborted                    (core dumped) ./test\n"
+   }
+  ],
+  "tokens": 190,
+  "prompt_tokens": 24092,
+  "wall": 1.8,
+  "tok_s": 106.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669915037,
+  "tools": [
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/ini.h",
+     "oldString": "/* Finds an existing key, returns its index or (size_t)-1. */\nstatic inline size_t ini_find(const Ini *cfg, const char *key)\n{\n    for (size_t i = 0; i < cfg->count; i++) {\n        if (strcmp(cfg->entries[i].key, key) == 0)\n            return i;\n    }\n    return (size_t)-1;\n}\n\n/* Appends or replaces one key/value pair. Returns 0 on success, -1 on\n * allocation failure (cfg is then left untouched except possibly for\n * the already-stored entry, and the new strings are freed). */\nstatic inline int ini_set(Ini *cfg, const char *key, const char *keylen,\n                          const char *val, const char *vallen)\n{\n    char *k = ini_dup_n(key, (size_t)(keylen - key));\n    char *v = ini_dup_n(val, (size_t)(vallen - val));\n    if (!k || !v) {\n        free(k);\n        free(v);\n        return -1;\n    }\n\n    size_t i = ini_find(cfg, key);",
+     "newString": "/* Finds an existing key of the given length, returns its index or\n * (size_t)-1. The key does not have to be NUL-terminated. */\nstatic inline size_t ini_find(const Ini *cfg, const char *key, size_t keylen)\n{\n    for (size_t i = 0; i < cfg->count; i++) {\n        if (strlen(cfg->entries[i].key) == keylen &&\n            memcmp(cfg->entries[i].key, key, keylen) == 0)\n            return i;\n    }\n    return (size_t)-1;\n}\n\n/* Appends or replaces one key/value pair given as ranges. Returns 0 on\n * success, -1 on allocation failure. */\nstatic inline int ini_set(Ini *cfg, const char *key, const char *key_end,\n                          const char *val, const char *val_end)\n{\n    size_t keylen = (size_t)(key_end - key);\n    char *k = ini_dup_n(key, keylen);\n    char *v = ini_dup_n(val, (size_t)(val_end - val));\n    if (!k || !v) {\n        free(k);\n        free(v);\n        return -1;\n    }\n\n    size_t i = ini_find(cfg, key, keylen);"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   },
+   {
+    "name": "edit",
+    "args": {
+     "path": "/work/ini.h",
+     "oldString": "    if (!cfg)\n        return def;\n    size_t i = ini_find(cfg, key);\n    return i == (size_t)-1 ? def : cfg->entries[i].val;",
+     "newString": "    if (!cfg)\n        return def;\n    size_t i = ini_find(cfg, key, strlen(key));\n    return i == (size_t)-1 ? def : cfg->entries[i].val;"
+    },
+    "result": "Edited ini.h (1 replacement)"
+   }
+  ],
+  "tokens": 1972,
+  "prompt_tokens": 24358,
+  "wall": 17.8,
+  "tok_s": 110.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669933091,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -std=c99 -Wall -Wextra -Werror -I/work main_test.c other.c -o test && ./test && gcc -std=c11 -Wall -Wextra -Werror -I/work main_test.c other.c -o test11 && ./test11"
+    },
+    "result": "all tests passed\nall tests passed\n"
+   }
+  ],
+  "tokens": 250,
+  "prompt_tokens": 26361,
+  "wall": 2.4,
+  "tok_s": 102.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669935667,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && printf 'a = 1\\r\\nb = two\\r\\n' > crlf.ini && cat > crlf_test.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <string.h>\n#include \"ini.h\"\nint main(void) {\n    Ini *cfg = ini_load(\"crlf.ini\");\n    assert(cfg && ini_get_int(cfg, \"a\", 0) == 1);\n    assert(strcmp(ini_get(cfg, \"b\", \"?\"), \"two\") == 0);\n    ini_free(cfg);\n    printf(\"crlf ok\\n\");\n    return 0;\n}\nEOF\ngcc -std=c99 -Wall -Wextra -Werror -I/work crlf_test.c -o crlf_test && ./crlf_test && (command -v valgrind >/dev/null && valgrind --error-exitcode=1 --leak-check=full -q ./test || echo \"valgrind not installed\")"
+    },
+    "result": "crlf ok\n\nvalgrind:  Fatal error at startup: a function redirection\nvalgrind:  which is mandatory for this platform-tool combination\nvalgrind:  cannot be set up.  Details of the redirection are:\nvalgrind:  \nvalgrind:  A must-be-redirected function\nvalgrind:  whose name matches the pattern:      memcmp\nvalgrind:  in an object with soname matching:   ld-linux-x86-64.so.2\nvalgrind:  was not found whilst processing\nvalgrind:  symbols from the object with soname: ld-linux-x86-64.so.2\nvalgrind:  \nvalgrind:  Possible fixes: (1, short term): install glibc's debuginfo\nvalgrind:  package on this machine.  (2, longer term): ask the packagers\nvalgrind:  for your Linux distribution to please in future ship a non-\nvalgrind:  stripped ld.so (or whatever the dynamic linker .so is called)\nvalgrind:  that exports the above-named function using the standard\nvalgrind:  calling conventions for this platform.  The package you need\nvalgrind:  to install for fix (1) is called\nvalgrind:  \nvalgrind:    On Debian, Ubuntu:                 libc6-dbg\nvalgrind:    On SuSE, openSuSE, Fedora, RHEL:   glibc-debuginfo\nvalgrind:  \nvalgrind:  Note that if you are debugging a 32 bit process on a\nvalgrind:  64 bit system, you will need a corresponding 32 bit debuginfo\nvalgrind:  package (e.g. libc6-dbg:i386).\nvalgrind:  \nvalgrind:  Cannot continue -- exiting now.  Sorry.\n\nvalgrind not installed\n"
+   }
+  ],
+  "tokens": 392,
+  "prompt_tokens": 26629,
+  "wall": 3.0,
+  "tok_s": 130.6,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669939165,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode/ini-test && gcc -std=c99 -g -fsanitize=address -I/work main_test.c other.c -o test_asan && ./test_asan && echo \"no leaks detected\""
+    },
+    "result": "all tests passed\nno leaks detected\n"
+   }
+  ],
+  "tokens": 149,
+  "prompt_tokens": 27449,
+  "wall": 1.3,
+  "tok_s": 117.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798669940594,
+  "tools": [],
+  "tokens": 677,
+  "prompt_tokens": 27616,
+  "wall": 6.4,
+  "tok_s": 105.2,
+  "reason": "stop"
+ }
+]

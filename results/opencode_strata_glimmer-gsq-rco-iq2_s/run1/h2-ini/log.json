@@ -1,0 +1,149 @@
+[
+ {
+  "start": 1798686213609,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-1\nmain.c"
+   }
+  ],
+  "tokens": 271,
+  "prompt_tokens": 6533,
+  "wall": 68.2,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798686292983,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/main.c"
+    },
+    "result": "Read file /work/main.c, lines 1-6\n1: #include <stdio.h>\n2: \n3: int main(void) {\n4:     puts(\"ola\");\n5:     return 0;\n6: }"
+   }
+  ],
+  "tokens": 45,
+  "prompt_tokens": 6836,
+  "wall": 0.3,
+  "tok_s": 167.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798686296012,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/ini.h",
+     "content": "#ifndef INI_H\n#define INI_H\n\n/* Header-only INI config reader.\n *\n * Include this file in as many .c files as you like: all functions are\n * static inline, so there are no duplicate symbols at link time.\n *\n * Format:\n *   key = value\n * Blank lines and lines starting with '#' are ignored.\n * Spaces/tabs around the key and value are ignored.\n * The value may contain '=' and may be any length.\n * If a key is repeated, the last one wins.\n *\n * Usage:\n *   Ini *cfg = ini_load(\"file.ini\");      // NULL if the file can't be opened\n *   const char *v = ini_get(cfg, \"key\", \"default\");\n *   int n = ini_get_int(cfg, \"key\", 5);   // default also if not a number\n *   ini_free(cfg);\n *\n * ini_get returns a pointer to a string owned by cfg (do not free it),\n * or the default pointer you passed if the key is missing.\n */\n\n#include <errno.h>\n#include <limits.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\ntypedef struct {\n    char *key;\n    char *value;\n} IniEntry;\n\ntypedef struct {\n    IniEntry *entries;\n    size_t count;\n    size_t capacity;\n} Ini;\n\nstatic inline int ini_is_space(char c)\n{\n    return c == ' ' || c == '\\t' || c == '\\r' || c == '\\n' ||\n           c == '\\f' || c == '\\v';\n}\n\n/* Duplicate s[start .. start+len) with leading/trailing whitespace trimmed.\n * Returns NULL on allocation failure. */\nstatic inline char *ini_dup_trimmed(const char *s, size_t start, size_t len)\n{\n    size_t first = start;\n    size_t last = start + len; /* exclusive */\n\n    while (first < last && ini_is_space(s[first]))\n        first++;\n    while (last > first && ini_is_space(s[last - 1]))\n        last--;\n\n    size_t n = last - first;\n    char *out = malloc(n + 1);\n    if (out == NULL)\n        return NULL;\n    if (n > 0)\n        memcpy(out, s + first, n);\n    out[n] = '\\0';\n    return out;\n}\n\n/* Read one line dynamically (no length limit). Trailing \\n and \\r are\n * stripped. Returns NULL at EOF (with no characters read). */\nstatic inline char *ini_read_line(FILE *fp)\n{\n    size_t len = 0;\n    size_t cap = 128;\n    char *buf = malloc(cap);\n    if (buf == NULL)\n        return NULL;\n\n    int c;\n    while ((c = fgetc(fp)) != EOF && c != '\\n') {\n        if (len + 1 > cap) {\n            size_t new_cap = cap * 2;\n            char *nb = realloc(buf, new_cap);\n            if (nb == NULL) {\n                free(buf);\n                return NULL;\n            }\n            buf = nb;\n            cap = new_cap;\n        }\n        buf[len++] = (char)c;\n    }\n\n    if (c == EOF && len == 0) {\n        free(buf);\n        return NULL;\n    }\n\n    /* Strip a trailing CR (CRLF files). */\n    if (len > 0 && buf[len - 1] == '\\r')\n        len--;\n\n    buf[len] = '\\0';\n    return buf;\n}\n\n/* Find a key, or NULL if not present. */\nstatic inline const IniEntry *ini_find(const Ini *cfg, const char *key)\n{\n    if (cfg == NULL || key == NULL)\n        return NULL;\n    for (size_t i = 0; i < cfg->count; i++) {\n        if (strcmp(cfg->entries[i].key, key) == 0)\n            return &cfg->entries[i];\n    }\n    return NULL;\n}\n\n/* Load a config file. Returns NULL if the file cannot be opened\n * (or on allocation failure). */\nstatic inline Ini *ini_load(const char *path)\n{\n    if (path == NULL)\n        return NULL;\n\n    FILE *fp = fopen(path, \"r\");\n    if (fp == NULL)\n        return NULL;\n\n    Ini *cfg = calloc(1, sizeof(Ini));\n    if (cfg == NULL) {\n        fclose(fp);\n        return NULL;\n    }\n\n    char *line;\n    while ((line = ini_read_line(fp)) != NULL) {\n        /* Skip blank lines and comment lines (after leading whitespace). */\n        size_t i = 0;\n        while (line[i] != '\\0' && ini_is_space(line[i]))\n            i++;\n        if (line[i] == '\\0' || line[i] == '#') {\n            free(line);\n            continue;\n        }\n\n        /* Split at the first '=' only: the value may contain '='. */\n        char *eq = strchr(line, '=');\n        if (eq == NULL) {\n            free(line);\n            continue;\n        }\n\n        size_t eq_pos = (size_t)(eq - line);\n        size_t line_len = strlen(line);\n\n        char *key = ini_dup_trimmed(line, 0, eq_pos);\n        char *value = ini_dup_trimmed(line, eq_pos + 1, line_len - eq_pos - 1);\n        free(line);\n\n        if (key == NULL || value == NULL) {\n            free(key);\n            free(value);\n            continue;\n        }\n        if (key[0] == '\\0') { /* empty key: ignore */\n            free(key);\n            free(value);\n            continue;\n        }\n\n        /* Last occurrence wins. */\n        const IniEntry *existing = ini_find(cfg, key);\n        if (existing != NULL) {\n            size_t idx = (size_t)(existing - cfg->entries);\n            free(cfg->entries[idx].value);\n            cfg->entries[idx].value = value;\n            free(key); /* duplicate of the stored key */\n        } else {\n            if (cfg->count == cfg->capacity) {\n                size_t new_cap = cfg->capacity == 0 ? 8 : cfg->capacity * 2;\n                IniEntry *nb = realloc(cfg->entries, new_cap * sizeof(IniEntry));\n                if (nb == NULL) {\n                    free(key);\n                    free(value);\n                    break;\n                }\n                cfg->entries = nb;\n                cfg->capacity = new_cap;\n            }\n            cfg->entries[cfg->count].key = key;\n            cfg->entries[cfg->count].value = value;\n            cfg->count++;\n        }\n    }\n\n    fclose(fp);\n    return cfg;\n}\n\n/* Return the value for key, or def if the key is not present.\n * The returned string is owned by cfg: do not free it. */\nstatic inline const char *ini_get(const Ini *cfg, const char *key,\n                                  const char *def)\n{\n    const IniEntry *entry = ini_find(cfg, key);\n    if (entry == NULL)\n        return def;\n    return entry->value;\n}\n\n/* Return the value for key parsed as an integer, or def if the key is\n * missing or the value is not a whole number (e.g. \"abc\", \"12x\", \"1.5\"). */\nstatic inline int ini_get_int(const Ini *cfg, const char *key, int def)\n{\n    const IniEntry *entry = ini_find(cfg, key);\n    if (entry == NULL)\n        return def;\n\n    const char *s = entry->value;\n    if (s == NULL || *s == '\\0')\n        return def;\n\n    errno = 0;\n    char *end = NULL;\n    long v = strtol(s, &end, 10);\n\n    if (errno == ERANGE || end == s || end == NULL || *end != '\\0' ||\n        v < INT_MIN || v > INT_MAX)\n        return def;\n\n    return (int)v;\n}\n\n/* Free a config loaded with ini_load. Safe to call with NULL. */\nstatic inline void ini_free(Ini *cfg)\n{\n    if (cfg == NULL)\n        return;\n    for (size_t i = 0; i < cfg->count; i++) {\n        free(cfg->entries[i].key);\n        free(cfg->entries[i].value);\n    }\n    free(cfg->entries);\n    free(cfg);\n}\n\n#endif /* INI_H */\n"
+    },
+    "result": "Created file successfully: ini.h"
+   }
+  ],
+  "tokens": 3592,
+  "prompt_tokens": 6972,
+  "wall": 908.3,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798687205503,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/test_ini.c",
+     "content": "#include \"ini.h\"\n#include <stdio.h>\n#include <string.h>\n#include <assert.h>\n\nint main(void)\n{\n    /* missing file */\n    assert(ini_load(\"no_such_file.ini\") == NULL);\n    assert(ini_load(NULL) == NULL);\n\n    Ini *cfg = ini_load(\"test.ini\");\n    assert(cfg != NULL);\n\n    assert(strcmp(ini_get(cfg, \"name\", \"dflt\"), \"hello world\") == 0);\n    assert(strcmp(ini_get(cfg, \"spaced\", \"dflt\"), \"value with spaces\") == 0);\n    assert(strcmp(ini_get(cfg, \"equals\", \"dflt\"), \"a=b=c\") == 0);\n    assert(strcmp(ini_get(cfg, \"missing\", \"dflt\"), \"dflt\") == 0);\n    assert(strcmp(ini_get(cfg, \"empty\", \"dflt\"), \"\") == 0);\n    assert(strcmp(ini_get(cfg, \"dup\", \"dflt\"), \"last\") == 0);\n    assert(strcmp(ini_get(cfg, \"after_comment\", \"dflt\"), \"yes\") == 0);\n    assert(strcmp(ini_get(cfg, \"no_equals_line\", \"dflt\"), \"dflt\") == 0);\n\n    assert(ini_get_int(cfg, \"num\", 5) == 42);\n    assert(ini_get_int(cfg, \"neg\", 5) == -7);\n    assert(ini_get_int(cfg, \"missing\", 5) == 5);\n    assert(ini_get_int(cfg, \"notnum\", 5) == 5);\n    assert(ini_get_int(cfg, \"partial\", 5) == 5);\n    assert(ini_get_int(cfg, \"decimal\", 5) == 5);\n    assert(ini_get_int(cfg, \"empty\", 5) == 5);\n\n    /* NULL cfg safety */\n    assert(strcmp(ini_get(NULL, \"x\", \"dflt\"), \"dflt\") == 0);\n    assert(ini_get_int(NULL, \"x\", 9) == 9);\n    ini_free(NULL);\n\n    ini_free(cfg);\n    puts(\"all tests passed\");\n    return 0;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/test_ini.c"
+   },
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/test.ini",
+     "content": "# comment line\n   # indented comment\n\nname = hello world\nspaced   =   value with spaces  \t\nequals = a=b=c\nempty =\ndup = first\ndup = last\nnum = 42\nneg = -7\nnotnum = abc\npartial = 12x\ndecimal = 1.5\nafter_comment = yes\nno_equals_line\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/test.ini"
+   },
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/second.c",
+     "content": "#include \"ini.h\"\n#include <stdio.h>\n#include <assert.h>\n\nint helper(void)\n{\n    Ini *cfg = ini_load(\"test.ini\");\n    assert(cfg != NULL);\n    assert(ini_get_int(cfg, \"num\", 0) == 42);\n    ini_free(cfg);\n    return 1;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/second.c"
+   }
+  ],
+  "tokens": 940,
+  "prompt_tokens": 10589,
+  "wall": 236.6,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798687443803,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "python3 -c \"open('/tmp/opencode/test.ini','a').write('long = ' + 'x'*5000 + '\\n')\" && cp /work/ini.h /tmp/opencode/ini.h && cd /tmp/opencode && gcc -Wall -Wextra -std=c99 -o test_ini test_ini.c second.c && ./test_ini && gcc -Wall -Wextra -std=c99 -fsanitize=address,undefined -o test_ini_asan test_ini.c second.c && ./test_ini_asan"
+    },
+    "result": "all tests passed\nall tests passed\n"
+   }
+  ],
+  "tokens": 262,
+  "prompt_tokens": 11613,
+  "wall": 66.7,
+  "tok_s": 3.9,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798687511746,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/long_test.c",
+     "content": "#include \"ini.h\"\n#include <stdio.h>\n#include <string.h>\n#include <assert.h>\nint main(void)\n{\n    Ini *cfg = ini_load(\"test.ini\");\n    assert(cfg != NULL);\n    assert(strlen(ini_get(cfg, \"long\", \"\")) == 5000);\n    ini_free(cfg);\n    puts(\"long ok\");\n    return 0;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/long_test.c"
+   }
+  ],
+  "tokens": 290,
+  "prompt_tokens": 11901,
+  "wall": 72.2,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798687609048,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "cd /tmp/opencode && gcc -Wall -Wextra -std=c99 -o long_test long_test.c && ./long_test && rm -f test_ini test_ini_asan long_test ini.h test_ini.c second.c long_test.c test.ini && ls -l /work"
+    },
+    "result": "long ok\ntotal 12\n-rw-r--r-- 1 otzpt otzpt 6712 Dec 31 03:20 ini.h\n-rw-r--r-- 1 otzpt otzpt   70 Dec 27 13:12 main.c\n"
+   }
+  ],
+  "tokens": 98,
+  "prompt_tokens": 12221,
+  "wall": 0.3,
+  "tok_s": 327.8,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798687610996,
+  "tools": [],
+  "tokens": 480,
+  "prompt_tokens": 12396,
+  "wall": 120.6,
+  "tok_s": 4.0,
+  "reason": "stop"
+ }
+]

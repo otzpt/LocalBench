@@ -1,0 +1,115 @@
+[
+ {
+  "start": 1798685237870,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work"
+    },
+    "result": "Read directory /work, entries 1-1\nmain.c"
+   }
+  ],
+  "tokens": 642,
+  "prompt_tokens": 6543,
+  "wall": 161.2,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685400301,
+  "tools": [
+   {
+    "name": "read",
+    "args": {
+     "path": "/work/main.c"
+    },
+    "result": "Read file /work/main.c, lines 1-6\n1: #include <stdio.h>\n2: \n3: int main(void) {\n4:     puts(\"ola\");\n5:     return 0;\n6: }"
+   }
+  ],
+  "tokens": 70,
+  "prompt_tokens": 7217,
+  "wall": 16.5,
+  "tok_s": 4.3,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685418264,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/work/strlist.h",
+     "content": "#ifndef STRLIST_H\n#define STRLIST_H\n\n#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* Lista dinamica de strings.\n * Todas as funcoes sao `static inline`, por isso este header pode ser\n * incluido em varios ficheiros .c sem criar simbolos duplicados. */\n\ntypedef struct {\n    char **items;   /* cada elemento e uma copia alocada com malloc */\n    size_t count;   /* numero de elementos */\n    size_t capacity;/* capacidade alocada do array `items` */\n} StrList;\n\n/* Inicializa a lista (vazia). */\nstatic inline void sl_init(StrList *l)\n{\n    if (l == NULL) {\n        return;\n    }\n    l->items = NULL;\n    l->count = 0;\n    l->capacity = 0;\n}\n\n/* Numero de elementos na lista. */\nstatic inline size_t sl_count(const StrList *l)\n{\n    if (l == NULL) {\n        return 0;\n    }\n    return l->count;\n}\n\n/* Adiciona uma copia de `text` ao fim da lista.\n * Devolve 1 em caso de sucesso, 0 em caso de falha (NULL ou falta de memoria). */\nstatic inline int sl_add(StrList *l, const char *text)\n{\n    if (l == NULL || text == NULL) {\n        return 0;\n    }\n\n    if (l->count == l->capacity) {\n        size_t new_capacity = l->capacity == 0 ? 4 : l->capacity * 2;\n        char **new_items = realloc(l->items, new_capacity * sizeof(char *));\n        if (new_items == NULL) {\n            return 0;\n        }\n        l->items = new_items;\n        l->capacity = new_capacity;\n    }\n\n    size_t len = strlen(text);\n    char *copy = malloc(len + 1);\n    if (copy == NULL) {\n        return 0;\n    }\n    memcpy(copy, text, len + 1);\n    l->items[l->count++] = copy;\n    return 1;\n}\n\n/* Devolve a string no indice `index`, ou NULL se o indice nao existe. */\nstatic inline char *sl_get(const StrList *l, size_t index)\n{\n    if (l == NULL || index >= l->count) {\n        return NULL;\n    }\n    return l->items[index];\n}\n\n/* Remove o elemento no indice `index`, deslocando os seguintes para a esquerda,\n * mantendo a ordem. Devolve 1 se removeu, 0 se o indice nao existe. */\nstatic inline int sl_remove(StrList *l, size_t index)\n{\n    if (l == NULL || index >= l->count) {\n        return 0;\n    }\n\n    free(l->items[index]);\n    for (size_t i = index + 1; i < l->count; i++) {\n        l->items[i - 1] = l->items[i];\n    }\n    l->count--;\n    return 1;\n}\n\n/* Devolve o indice da primeira string igual a `text`, ou -1 se nao existe. */\nstatic inline int sl_find(const StrList *l, const char *text)\n{\n    if (l == NULL || text == NULL) {\n        return -1;\n    }\n    for (size_t i = 0; i < l->count; i++) {\n        if (strcmp(l->items[i], text) == 0) {\n            return (int)i;\n        }\n    }\n    return -1;\n}\n\n/* Liberta todas as strings e o array, deixando a lista vazia e pronta\n * para ser usada outra vez (sem precisar de novo sl_init). */\nstatic inline void sl_free(StrList *l)\n{\n    if (l == NULL) {\n        return;\n    }\n    for (size_t i = 0; i < l->count; i++) {\n        free(l->items[i]);\n    }\n    free(l->items);\n    l->items = NULL;\n    l->count = 0;\n    l->capacity = 0;\n}\n\n#endif /* STRLIST_H */\n"
+    },
+    "result": "Created file successfully: strlist.h"
+   }
+  ],
+  "tokens": 1588,
+  "prompt_tokens": 7353,
+  "wall": 399.2,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685818720,
+  "tools": [
+   {
+    "name": "write",
+    "args": {
+     "path": "/tmp/opencode/test_strlist.c",
+     "content": "#include <stdio.h>\n#include <assert.h>\n#include \"strlist.h\"\n\nint main(void) {\n    StrList l;\n    sl_init(&l);\n    assert(sl_count(&l) == 0);\n    assert(sl_add(&l, \"texto\") == 1);\n    assert(sl_add(&l, \"ola\") == 1);\n    assert(sl_add(&l, \"texto\") == 1);\n    assert(sl_count(&l) == 3);\n    assert(sl_get(&l, 1) != NULL);\n    assert(strcmp(sl_get(&l, 1), \"ola\") == 0);\n    assert(sl_get(&l, 99) == NULL);\n    assert(sl_find(&l, \"texto\") == 0);\n    assert(sl_find(&l, \"nope\") == -1);\n    assert(sl_remove(&l, 0) == 1);\n    assert(sl_count(&l) == 2);\n    assert(strcmp(sl_get(&l, 0), \"ola\") == 0); /* ordem mantida */\n    assert(sl_remove(&l, 99) == 0);\n    sl_free(&l);\n    assert(sl_count(&l) == 0);\n    assert(sl_add(&l, \"reuso\") == 1); /* pronta a usar outra vez */\n    assert(strcmp(sl_get(&l, 0), \"reuso\") == 0);\n    sl_free(&l);\n    puts(\"ok\");\n    return 0;\n}\n"
+    },
+    "result": "Created file successfully: /tmp/opencode/test_strlist.c"
+   }
+  ],
+  "tokens": 405,
+  "prompt_tokens": 8967,
+  "wall": 101.4,
+  "tok_s": 4.0,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685939386,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "gcc -Wall -Wextra -I/work -o /tmp/opencode/test_strlist /tmp/opencode/test_strlist.c && /tmp/opencode/test_strlist"
+    },
+    "result": "ok\n"
+   }
+  ],
+  "tokens": 75,
+  "prompt_tokens": 9403,
+  "wall": 0.4,
+  "tok_s": 207.2,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685940978,
+  "tools": [
+   {
+    "name": "shell",
+    "args": {
+     "command": "printf '#include \"strlist.h\"\\nStrList l2;\\n' > /tmp/opencode/a.c && printf '#include \"strlist.h\"\\nint main(void){sl_init(&l2);return sl_count(&l2);}\\n' > /tmp/opencode/b.c && gcc -Wall -Wextra -I/work -o /tmp/opencode/multi /tmp/opencode/a.c /tmp/opencode/b.c && /tmp/opencode/multi; echo exit:$?"
+    },
+    "result": "/tmp/opencode/b.c: In function ‘main’:\n/tmp/opencode/b.c:2:25: error: ‘l2’ undeclared (first use in this function)\n    2 | int main(void){sl_init(&l2);return sl_count(&l2);}\n      |                         ^~\n/tmp/opencode/b.c:2:25: note: each undeclared identifier is reported only once for each function it appears in\nexit:1\n"
+   }
+  ],
+  "tokens": 173,
+  "prompt_tokens": 9498,
+  "wall": 42.6,
+  "tok_s": 4.1,
+  "reason": "tool-calls"
+ },
+ {
+  "start": 1798685985304,
+  "tools": [],
+  "tokens": 647,
+  "prompt_tokens": 9785,
+  "wall": 161.7,
+  "tok_s": 4.0,
+  "reason": "stop"
+ }
+]

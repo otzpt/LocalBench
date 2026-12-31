@@ -4,17 +4,21 @@
   python3 localbench.py run MODEL [--run N] [--task NAME] [--name LABEL] [--extra JSON]
   python3 localbench.py report                       score and speed table from results/
 
-MODEL is an Ollama model ("qwen4:35b-a3b-q4_K_M") or "openai:NAME" for any OpenAI-compatible server
-(llama-server, Strata, vLLM, LM Studio) at $OPENAI_URL, default http://127.0.0.1:8080/v1.
+MODEL is an Ollama model ("qwen4:35b-a3b-q4_K_M"), "openai:NAME" for any OpenAI-compatible server
+(llama-server, Strata, vLLM, LM Studio) at $OPENAI_URL, default http://127.0.0.1:8080/v1,
+or "opencode:PROVIDER/MODEL[#variant]" to run the task inside the OpenCode agent with its own prompt and tools,
+using the providers in ~/.config/opencode.
 --extra is merged into the request: sampling settings for OpenAI servers, Ollama "options" for Ollama.
 
 Commands the model runs go through bubblewrap: no network, no $HOME, only the task folder is writable.
+In opencode mode the whole OpenCode process runs in that sandbox, with network (it has to reach the model).
 """
 import argparse
 import importlib.util
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import stat
 import statistics
@@ -121,15 +125,17 @@ def system_dirs():
     return out
 
 
-def sandbox(work, command, timeout=60):
+def sandbox(work, command, timeout=60, net=False, binds=()):
     home = pathlib.Path.home()
-    cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+    # net: OpenCode has to reach the model server or a cloud API, so it shares the network and reads /etc (DNS, TLS).
+    cmd = ["bwrap", "--unshare-all", *(["--share-net", "--ro-bind", "/etc", "/etc"] if net else []),
+           "--die-with-parent", "--new-session", "--clearenv",
            "--ro-bind", "/usr", "/usr", *system_dirs(),
            "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache", "--ro-bind-try", "/etc/alternatives", "/etc/alternatives",
            "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--dir", "/tmp/home",
            # Rust through rustup lives in $HOME, which is otherwise hidden. Only the toolchains are shown, read-only.
            "--ro-bind-try", str(home / ".rustup"), "/opt/rustup", "--ro-bind-try", str(home / ".cargo" / "bin"), "/opt/cargo-bin",
-           "--bind", str(work), "/work", "--chdir", "/work",
+           *binds, "--bind", str(work), "/work", "--chdir", "/work",
            "--setenv", "PATH", "/opt/cargo-bin:/usr/lib/rustup/bin:/usr/local/bin:/usr/bin:/bin",
            "--setenv", "HOME", "/tmp/home", "--setenv", "RUSTUP_HOME", "/opt/rustup", "--setenv", "CARGO_HOME", "/tmp/cargo",
            "--setenv", "LANG", "C.UTF-8", "--setenv", "TERM", "xterm-256color",
@@ -320,6 +326,89 @@ def run(model, task, n, label, extra):
           f"tok={tokens:6} peak={peak:6} {res['wall']:5}s", flush=True)
 
 
+def run_opencode(model, task, n, label, instructions=None):
+    """Runs the task through `opencode run` and grades it like run(). model is PROVIDER/MODEL[#variant]."""
+    out = ROOT / "results" / label / f"run{n}" / task
+    if (out / "result.json").exists():
+        return
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    work = out / "work"
+    shutil.copytree(ROOT / "tasks" / task / "repo", work)
+    (out / "prompt.txt").write_text((ROOT / "tasks" / task / "prompt.md").read_text())
+    shutil.copy(out / "prompt.txt", work / ".localbench-prompt")  # read inside the sandbox, so no shell quoting
+    # The model's commands run in this sandbox, with network. So it gets a per-run config holding only the provider
+    # under test, and only that provider's auth.json entry, never the real files (backups and other keys live there).
+    # SIMPLIFICATION: the selected provider's key is still readable inside the sandbox, and the network is open.
+    # Use a local server or a low-limit key. Upgrade path: a host-side proxy that adds the key, reached through a socket.
+    home = pathlib.Path.home()
+    provider = model.split("/")[0]
+    secrets = pathlib.Path(tempfile.mkdtemp(prefix="localbench-oc-"))
+    try:
+        cfg_file = home / ".config" / "opencode" / "opencode.json"
+        cfg = json.loads(cfg_file.read_text()) if cfg_file.exists() else {}
+        mini = {"$schema": cfg.get("$schema", "https://opencode.ai/config.json"), "share": "disabled",
+                "providers": {provider: cfg["providers"][provider]} if provider in cfg.get("providers", {}) else {}}
+        (secrets / "config").mkdir(mode=0o700)
+        (secrets / "config" / "opencode.json").write_text(json.dumps(mini))
+        if instructions:  # OpenCode reads a global AGENTS.md from its config folder
+            shutil.copy(instructions, secrets / "config" / "AGENTS.md")
+        binds = ["--ro-bind", str(secrets / "config"), "/tmp/home/.config/opencode"]
+        auth_file = home / ".local" / "share" / "opencode" / "auth.json"
+        entry = json.loads(auth_file.read_text()).get(provider) if auth_file.exists() else None
+        if entry is not None:
+            (secrets / "auth.json").write_text(json.dumps({provider: entry}))
+            binds += ["--ro-bind", str(secrets / "auth.json"), "/tmp/home/.local/share/opencode/auth.json"]
+        for f in secrets.rglob("*"):
+            f.chmod(0o700 if f.is_dir() else 0o600)
+        command = ('p=$(cat .localbench-prompt); rm .localbench-prompt; '
+                   f'exec opencode run --standalone --auto --archived --format json -m {shlex.quote(model)} "$p"')
+        start = time.time()
+        code, text = sandbox(work, command, MAX_WALL, net=True, binds=binds)
+    finally:
+        shutil.rmtree(secrets, ignore_errors=True)
+    (out / "opencode.jsonl").write_text(text)
+    log, open_step, final, tokens, peak = [], None, "", 0, 0
+    for line in text.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        part = e.get("part", {})
+        if e.get("type") == "step_start":
+            open_step = {"start": e["timestamp"], "tools": []}
+        elif e.get("type") == "tool_use" and open_step is not None:
+            st = part.get("state", {})
+            open_step["tools"].append({"name": part.get("tool"), "args": st.get("input"), "result": str(st.get("output", ""))[:3000]})
+        elif e.get("type") == "text":
+            final = part.get("text", "")
+        elif e.get("type") == "step_finish" and open_step is not None:
+            t = part.get("tokens", {})
+            gen = t.get("output", 0) + t.get("reasoning", 0)
+            secs = (e["timestamp"] - open_step["start"]) / 1000
+            # Step time includes reading the prompt, so this is lower than pure generation speed.
+            open_step.update(tokens=gen, prompt_tokens=t.get("input", 0) + t.get("cache", {}).get("read", 0),
+                             wall=round(secs, 1), tok_s=round(gen / secs, 1) if secs > 0 and gen else None, reason=part.get("reason"))
+            tokens += gen
+            peak = max(peak, open_step["prompt_tokens"] + gen)
+            log.append(open_step)
+            open_step = None
+    (out / "log.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
+    if not log:  # OpenCode or the server failed before the model did anything: not scored, the next run retries it
+        print(f"{label:34} run{n} {task:12} NO STEPS (exit {code}), not scored: {text[-300:]!r}", flush=True)
+        return
+    end = "done" if log[-1].get("reason") == "stop" else ("wall" if time.time() - start > MAX_WALL else f"exit{code}")
+    checks = grade(task, work, final)
+    shutil.rmtree(work / "target", ignore_errors=True)
+    ok = sum(v for _, v in checks)
+    res = {"model": "opencode:" + model, "extra": {"instructions": str(instructions)} if instructions else {}, "end": end, "steps": len(log), "tokens": tokens, "peak_context": peak,
+           "compacted": 0, "wall": round(time.time() - start), "passed": ok, "total": len(checks),
+           "checks": checks, "final": final}
+    (out / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
+    print(f"{label:34} run{n} {task:12} {ok:2}/{len(checks):2} end={end:5} steps={len(log):2} "
+          f"tok={tokens:6} peak={peak:6} {res['wall']:5}s", flush=True)
+
+
 def selftest():
     bad = False
     for t in TASKS:
@@ -372,6 +461,7 @@ if __name__ == "__main__":
     p.add_argument("--run", type=int, default=1, help="run number, to repeat a model (default 1)")
     p.add_argument("--task", choices=TASKS, help="only this task")
     p.add_argument("--name", help="results folder name (default: the model name)")
+    p.add_argument("--instructions", help="opencode mode: a file given to OpenCode as its global AGENTS.md")
     p.add_argument("--extra", type=json.loads, default={}, help='JSON merged into the request, e.g. \'{"temperature": 1.0}\'')
     a = p.parse_args()
     if a.cmd == "selftest":
@@ -382,4 +472,7 @@ if __name__ == "__main__":
         if not a.model:
             p.error("run needs a MODEL")
         for t in [a.task] if a.task else TASKS:
-            run(a.model, t, a.run, a.name or slug(a.model), a.extra)
+            if a.model.startswith("opencode:"):
+                run_opencode(a.model.removeprefix("opencode:"), t, a.run, a.name or slug(a.model), a.instructions)
+            else:
+                run(a.model, t, a.run, a.name or slug(a.model), a.extra)
